@@ -343,6 +343,7 @@ export async function createExcelEditor(grid, ctx) {
     past.push(op);
     if (past.length > 500) past.shift();
     future.length = 0;
+    ctx.edited?.();
     after();
   }
   function after() { grid.refresh(); ctx.changed(); ctx.selection(); }
@@ -400,18 +401,71 @@ export async function createExcelEditor(grid, ctx) {
       },
     });
   }
-  function csvRow(add) {
-    const m = sheets[0].model;
-    const { r1, r2 } = grid.range();
-    if (add) {
-      const at = Math.min(r1 + 1, m.data.length);
-      const row = new Array(Math.max(1, m.data[r1]?.length || m.cols)).fill('');
-      run({ redo() { m.data.splice(at, 0, row); m.rows = m.data.length; m.heights = []; }, undo() { m.data.splice(at, 1); m.rows = m.data.length; m.heights = []; } });
-    } else {
-      const gone = m.data.slice(r1, r2 + 1);
-      if (!gone.length) return;
-      run({ redo() { m.data.splice(r1, gone.length); m.rows = m.data.length; m.heights = []; }, undo() { m.data.splice(r1, 0, ...gone); m.rows = m.data.length; m.heights = []; } });
+  // ---------- Whole rows and columns ----------
+  const STRUCTURE = { rowsAbove: ['row', 'before'], rowsBelow: ['row', 'after'], rowsDelete: ['row', 'del'], colsLeft: ['col', 'before'], colsRight: ['col', 'after'], colsDelete: ['col', 'del'] };
+  function structure(axis, how) {
+    const s = grid.active();
+    const m = grid.model();
+    const g = grid.range();
+    const [a, b] = axis === 'row' ? [g.r1, g.r2] : [g.c1, g.c2];
+    const n = b - a + 1;
+    const place = { sheet: s, sel: { ...g }, whole: grid.whole(), reveal: true };
+    if (how === 'del') {
+      // Hidden rows and columns in the selection stay, so nothing goes that can't be seen.
+      const hidden = axis === 'row' ? m.hiddenRows : m.hidden;
+      const runs = [];
+      for (let i = a; i <= b; i++) {
+        if (hidden.has(i)) continue;
+        const last = runs[runs.length - 1];
+        if (last && last.at + last.n === i) last.n++; else runs.push({ axis, at: i, n: 1, del: true });
+      }
+      const kept = n - runs.reduce((t, r) => t + r.n, 0);
+      if (kept) ctx.toast(`${kept} hidden ${axis === 'row' ? 'row' : 'column'}${kept === 1 ? ' was' : 's were'} kept.`, 5000);
+      if (axis === 'row') { place.sel.r1 = a; place.sel.r2 = a; } else { place.sel.c1 = a; place.sel.c2 = a; }
+      if (isCsv) { csvStructure(runs.reverse()); grid.goPlace(place); } else workbookStructure(s, runs.reverse(), place);
+      return;
     }
+    const at = how === 'before' ? a : b + 1;
+    if (n > 10000) { ctx.toast('That is more than 10,000 at once. Select fewer and try again.'); return; }
+    if (axis === 'row') { place.sel.r1 = at; place.sel.r2 = at + n - 1; } else { place.sel.c1 = at; place.sel.c2 = at + n - 1; }
+    const op = { axis, at, n, del: false };
+    if (isCsv) { csvStructure([op]); grid.goPlace(place); } else workbookStructure(s, [op], place);
+  }
+  function workbookStructure(s, ops, place) {
+    const why = limits[s]?.missing ? 'Pitview can\'t edit this sheet.' : limits[s]?.locked ? 'This sheet is protected. Unprotect it in Excel to change it.' : null;
+    if (why) ctx.toast(why, 5000); else if (ops.length) ctx.structure(all[s].name, ops, place);
+  }
+  function csvStructure(ops) {
+    const m = sheets[0].model;
+    const settle = () => {
+      m.rows = m.data.length;
+      m.cols = Math.min(m.data.reduce((w, row) => Math.max(w, row.length), 0), grid.maxCols);
+      m.heights = [];
+      m.visibleCols = null;
+      m.colX = null;
+    };
+    const was = { data: [...m.data], widths: [...m.widths] };
+    // Rows whose cells change are copied, so undo can put the old ones back.
+    let now = [...m.data];
+    const widths = [...m.widths];
+    for (const op of ops) {
+      if (op.axis === 'row') {
+        if (op.del) now.splice(op.at, op.n);
+        else if (op.at <= now.length) now.splice(op.at, 0, ...Array.from({ length: op.n }, () => new Array(Math.max(1, m.cols)).fill('')));
+      } else {
+        now = now.map((row) => {
+          if (row.length <= op.at) return row;
+          const next = [...row];
+          if (op.del) next.splice(op.at, op.n); else next.splice(op.at, 0, ...new Array(op.n).fill(''));
+          if (!next.length) next.push('');
+          csvRows.set(next, csvRows.get(row)); // keeps the row's own quoting style
+          return next;
+        });
+        if (op.del) widths.splice(op.at, op.n); else widths.splice(op.at, 0, ...new Array(op.n).fill(64));
+      }
+    }
+    const put = (data, w) => { m.data.length = 0; for (const row of data) m.data.push(row); m.widths = [...w]; settle(); };
+    run({ redo: () => put(now, widths), undo: () => put(was.data, was.widths) });
   }
 
   // Why a cell can't be changed, in words, or null when it can.
@@ -691,14 +745,20 @@ export async function createExcelEditor(grid, ctx) {
     if (!commit()) return;
     if (['bold', 'italic', 'underline', 'strike'].includes(name)) format({ [name]: !state()[name] });
     else if (['color', 'size', 'font', 'fill', 'align', 'numFmt'].includes(name)) format({ [name]: value });
-    else if (name === 'rowAdd') csvRow(true);
-    else if (name === 'rowDelete') csvRow(false);
+    else if (STRUCTURE[name]) structure(...STRUCTURE[name]);
   }
 
   // Keys pressed on the grid itself. Returns true when handled.
   function key(e) {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.altKey) {
+      // With whole rows or columns selected, Ctrl and + or - add or delete them, as in Excel.
+      const whole = grid.whole();
+      if (whole && /^[-+]$/.test(e.key)) {
+        e.stopPropagation();
+        command({ row: ['rowsDelete', 'rowsAbove'], col: ['colsDelete', 'colsLeft'] }[whole][e.key === '-' ? 0 : 1]);
+        return true;
+      }
       if (e.key.toLowerCase() === 'd') { fill(true); return true; }
       if (e.key.toLowerCase() === 'r') { fill(false); return true; }
       return false;
@@ -739,11 +799,25 @@ export async function createExcelEditor(grid, ctx) {
     return patchWorkbook(out, parts);
   }
 
+  // Works out formulas that read rows or columns which were just added or deleted.
+  function recalcCells(list) {
+    if (!graph) buildGraph();
+    const at = list.map((x) => ({ s: all.findIndex((sh) => sh.name === x.name), r: x.r, c: x.c })).filter((x) => x.s >= 0);
+    // Only the formulas themselves are out of date, so keep to those and what reads them.
+    warned = true;
+    for (const { s, r, c } of recalc(at)) redrawCell(s, r, c);
+    warned = false;
+  }
+
   return {
+    recalcCells,
+    canUndo: () => past.length > 0,
+    canRedo: () => future.length > 0,
+    clearRedo: () => { future.length = 0; },
     command, state, key, begin, commit, cancel, clear, paste, remember, pickRef, serialize, onModel, textOf,
     get live() { return live; },
     dropStaleCaches,
-    tools: isCsv ? ['rowCsv'] : ['font', 'size', 'text', 'color', 'fill', 'align3', 'numFmt'],
+    tools: isCsv ? ['rowsCols'] : ['rowsCols', 'font', 'size', 'text', 'color', 'fill', 'align3', 'numFmt'],
   };
 }
 

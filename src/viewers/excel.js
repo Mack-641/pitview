@@ -8,6 +8,7 @@ import { parseCsv, decodeText } from '../lib/csv.js';
 import { sanitizeWorkbook, stripDrawings, unprefix } from '../lib/xlsxsafe.js';
 import { parseChart, parseRef, chartSvg } from '../lib/chart.js';
 import { isCfb } from '../lib/cfb.js';
+import { popMenu } from '../edit/toolbar.js';
 import { readRels, readTheme, readXml, sheetParts, sheetObjects, pictureUrl } from '../lib/ooxmldraw.js';
 import {
   ROW_H, FIND_CAP, buildPrefix, rowAt, windowMerges, mergeAt, findCells, rangeToTsv, cellKey,
@@ -243,6 +244,12 @@ function cellHtml(cell, r, c, attrs, cls, style0) {
 }
 
 export async function createExcelView(file, ctx) {
+  if (!ctx.edit || /\.csv$/i.test(file.name)) return openGrid(file, ctx);
+  const { createWorkbookEditor } = await import('../edit/excel-host.js');
+  return createWorkbookEditor(file, ctx, openGrid);
+}
+
+async function openGrid(file, ctx) {
   let sheets;
   let props = {};
   let note = '';
@@ -330,6 +337,7 @@ export async function createExcelView(file, ctx) {
   let win = { a: 0, b: 0 };          // body rows currently drawn: [a, b)
   let sel = { r: 0, c: 0 };          // the active cell
   let anchor = { r: 0, c: 0 };       // the other corner of a shift-selected range
+  let whole = null;                  // 'row' or 'col' when a heading was clicked
   let hits = [];
   let hitIndex = -1;
   let hitKeys = new Set();           // matches on the current sheet, for painting
@@ -707,6 +715,7 @@ export async function createExcelView(file, ctx) {
     r = Math.max(0, Math.min(r, m.showRows - 1));
     if (!m.visibleCols.includes(c)) c = m.visibleCols[0];
     sel = { r, c };
+    whole = null;
     if (!extend) anchor = { r, c };
     if (scroll) {
       scrollToRow(r);
@@ -772,6 +781,18 @@ export async function createExcelView(file, ctx) {
     select(r2, c2, { extend: true });
   }
 
+  // Where the person is, to come back to in another grid of the same file.
+  const whereNow = () => ({ sheet: active, sel: range(), whole, scroll: [scroller.scrollLeft, scroller.scrollTop] });
+  function goPlace(p) {
+    const was = p.scroll || [scroller.scrollLeft, scroller.scrollTop];
+    if (p.sheet !== active) showSheet(p.sheet);
+    if (p.scroll) scroller.scrollTo(...was);
+    renderWindow(true);
+    if (p.reveal) select(p.sel.r1, p.sel.c1, { scroll: true });
+    selectRange(p.sel.r1, p.sel.c1, p.sel.r2, p.sel.c2);
+    whole = p.whole || null;
+  }
+
   zoomEl.addEventListener('mousedown', (e) => {
     const td = e.target.closest('td[data-r]');
     if (!td || e.button !== 0) return;
@@ -806,8 +827,9 @@ export async function createExcelView(file, ctx) {
       const m = model();
       const lastR = Math.max(0, m.rows - 1);
       const lastC = Math.max(0, m.cols - 1);
-      if (th.dataset.c) selectRange(0, +th.dataset.c, lastR, +th.dataset.c);
-      else if (th.dataset.r) selectRange(+th.dataset.r, 0, +th.dataset.r, lastC);
+      const more = e.shiftKey && whole === (th.dataset.c ? 'col' : 'row'); // Shift adds to the last ones
+      if (th.dataset.c) { selectRange(0, more ? anchor.c : +th.dataset.c, lastR, +th.dataset.c); whole = 'col'; }
+      else if (th.dataset.r) { selectRange(more ? anchor.r : +th.dataset.r, 0, +th.dataset.r, lastC); whole = 'row'; }
       else selectRange(0, 0, lastR, lastC);
       scroller.focus({ preventScroll: true });
       return;
@@ -821,6 +843,24 @@ export async function createExcelView(file, ctx) {
     scroller.focus({ preventScroll: true });
     if (td.dataset.href && (e.ctrlKey || e.metaKey)) ctx.openLink(td.dataset.href);
     else if (td.dataset.href && !e.shiftKey) ctx.toast('Ctrl+click to open this link in your browser.');
+  });
+  zoomEl.addEventListener('contextmenu', (e) => {
+    const spot = e.target.closest('td[data-r], th[data-r], th[data-c]');
+    if (!edit || !spot || e.target.closest('textarea')) return;
+    e.preventDefault();
+    if (edit.live && !edit.commit()) return;
+    const g = range();
+    const { r, c } = spot.dataset;
+    const inside = (r === undefined || (+r >= g.r1 && +r <= g.r2)) && (c === undefined || (+c >= g.c1 && +c <= g.c2));
+    const kind = spot.localName === 'td' ? null : c === undefined ? 'row' : 'col';
+    if (!inside || (kind && whole !== kind)) { if (kind) spot.click(); else select(+r, +c); }
+    const now = range();
+    const rows = now.r2 - now.r1 + 1;
+    const cols = now.c2 - now.c1 + 1;
+    const many = (n, one) => (n === 1 ? one : `${n.toLocaleString()} ${one}s`);
+    const rowItems = [['rowsAbove', `Insert ${many(rows, 'row')} above`], ['rowsBelow', `Insert ${many(rows, 'row')} below`], ['rowsDelete', `Delete ${many(rows, 'row')}`]];
+    const colItems = [['colsLeft', `Insert ${many(cols, 'column')} to the left`], ['colsRight', `Insert ${many(cols, 'column')} to the right`], ['colsDelete', `Delete ${many(cols, 'column')}`]];
+    popMenu(e.clientX, e.clientY, kind === 'row' ? rowItems : kind === 'col' ? colItems : [...rowItems, null, ...colItems], (name) => edit.command(name));
   });
   // Middle-click on a link would otherwise try to open it in a new window.
   zoomEl.addEventListener('auxclick', (e) => { if (e.target.closest('[data-href]')) e.preventDefault(); });
@@ -863,7 +903,7 @@ export async function createExcelView(file, ctx) {
 
   // Ctrl+C copies the selected cells as tab-separated text (pastes into Excel or Sheets).
   function onCopy(e) {
-    if (el.hidden || !el.isConnected) return;
+    if (el.closest('[hidden], [inert]') || !el.isConnected) return;
     if (!el.contains(document.activeElement) && document.activeElement !== document.body) return;
     if (window.getSelection()?.toString()) return; // let normal text copy work
     const m = model();
@@ -879,7 +919,7 @@ export async function createExcelView(file, ctx) {
   }
   document.addEventListener('copy', onCopy);
   function onPaste(e) {
-    if (el.hidden || !el.isConnected || edit.live) return;
+    if (el.closest('[hidden], [inert]') || !el.isConnected || edit.live) return;
     if (!el.contains(document.activeElement) && document.activeElement !== document.body) return;
     const text = e.clipboardData.getData('text/plain');
     e.preventDefault();
@@ -979,23 +1019,28 @@ export async function createExcelView(file, ctx) {
     if (csv?.truncated) throw new Error('This CSV is too large to edit in Pitview.');
     const { createExcelEditor, csvShape } = await import('../edit/excel-edit.js');
     edit = await createExcelEditor({
-      isCsv, sheets, hidden: [...hiddenSheets.values()], zip: draw?.zip, file, bar: valEl, cellStyle, model, range, refresh, place, move, selectRange, showBar, chartsTouched,
+      isCsv, sheets, hidden: [...hiddenSheets.values()], zip: draw?.zip, file, bar: valEl, cellStyle, model, range, refresh, place, move, selectRange, showBar, chartsTouched, goPlace, whole: () => whole,
       csv: csv && csvShape(file.data, csv.text, csv.delimiter), active: () => active, activeCell: focusCell, maxCols: MAX_COLS,
       focus: () => scroller.focus({ preventScroll: true }),
     }, ctx);
     if (csv) csv.text = '';
     document.addEventListener('cut', onCopy);
     document.addEventListener('paste', onPaste);
+    if (ctx.recalc?.length) edit.recalcCells(ctx.recalc);
   }
   showSheet(0);
 
   return {
     ...(edit ? {
+      place: whereNow, goPlace, clearRedo: edit.clearRedo,
       editing: true, tools: edit.tools, command: edit.command, toolbarState: edit.state, serialize: edit.serialize,
       focus: () => scroller.focus({ preventScroll: true }),
     } : { canEdit: !isXls && !csv?.truncated }),
     el,
     kind: isCsv ? 'csv' : isXls ? 'xls' : 'excel',
+    get canUndo() { return !!edit?.canUndo(); },
+    get canRedo() { return !!edit?.canRedo(); },
+    get live() { return edit?.live; },
     get status() { return statusText(); },
     props,
     canPrint: true,

@@ -52,6 +52,12 @@ body.busy { cursor: progress; }
 .excel-view.editing textarea.cell-val:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .cell-editor { position: absolute; z-index: 5; box-sizing: border-box; min-height: 22px; margin: 0; padding: 1px 3px; border: 2px solid #36495C; outline: none; resize: none; overflow: hidden; background: #fff; color: #000; font: 11pt Calibri, "Segoe UI", Arial, sans-serif; line-height: 17px; white-space: pre-wrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); user-select: text; }
 
+/* The small menu on row and column headings */
+.pop-menu { position: fixed; z-index: 60; left: 0; top: 0; right: auto; width: auto; min-width: 190px; padding: 4px; }
+.pop-menu button { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 5px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.pop-menu button:hover, .pop-menu button:focus { background: var(--accent-soft); outline: none; }
+.pop-menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--line); }
+
 /* PowerPoint */
 .ppt-view.editing .slide-wrap { overflow: visible; }
 .ppt-view.editing .ppt-main:focus { outline: none; }

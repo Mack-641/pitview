@@ -2,12 +2,14 @@
 // results that changed and any new cell styles are touched; charts, pictures, pivot
 // tables, conditional formatting and everything else in the file stay exactly as saved.
 import {
-  kids, kid, make, cleanText, serializeXml, readPart, putOrdered, setContentType, resolveTarget, relsPath, zipBytes,
+  kids, kid, make, cleanText, serializeXml, readPart, putOrdered, resolveTarget, relsPath, zipBytes,
 } from './xml.js';
 import { parseRef } from '../lib/chart.js';
+import { colName, colNum, shiftFormula } from '../lib/refs.js';
+import { openBook, recalcOnOpen, unshare } from './xlsx-structure.js';
 
-const colName = (n) => { let s = ''; for (let c = n + 1; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + ((c - 1) % 26)) + s; return s; };
-const colNum = (s) => { let n = 0; for (const ch of s) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+export { shiftFormula };
+
 export const refOf = (r, c) => `${colName(c)}${r + 1}`;
 const colOf = (ref) => colNum(/^[A-Z]+/.exec(ref)[0]);
 const keepSpace = (t) => t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
@@ -16,13 +18,9 @@ const keepSpace = (t) => t.setAttributeNS('http://www.w3.org/XML/1998/namespace'
 //   value: number | string | boolean | null (clear). Absent when only the style changed.
 //   formula + result: a formula and its value. resultOnly: keep the formula, new result.
 export async function patchWorkbook(zip, sheets) {
-  const rootRels = await readPart(zip, '_rels/.rels');
-  const main = kids(rootRels?.documentElement, 'Relationship').find((r) => /\/officeDocument$/.test(r.getAttribute('Type')));
-  const wbPath = main ? resolveTarget('', main.getAttribute('Target')) : 'xl/workbook.xml';
-  const wbRels = await readPart(zip, relsPath(wbPath));
-  const relOf = (type) => kids(wbRels.documentElement, 'Relationship').find((r) => r.getAttribute('Type').endsWith(`/${type}`));
-  const stylesRel = relOf('styles');
-  const stylesPath = stylesRel ? resolveTarget(wbPath, stylesRel.getAttribute('Target')) : null;
+  const book = await openBook(zip);
+  const stylesRel = kids(book.rels.documentElement, 'Relationship').find((r) => /\/styles$/.test(r.getAttribute('Type')));
+  const stylesPath = stylesRel ? resolveTarget(book.path, stylesRel.getAttribute('Target')) : null;
   let styles = null;
   let formulasMoved = false;
 
@@ -31,7 +29,9 @@ export async function patchWorkbook(zip, sheets) {
     const doc = await readPart(zip, part);
     const root = doc.documentElement;
     const data = kid(root, 'sheetData');
-    unshare(data, new Set(cells.filter((e) => !e.resultOnly && ('value' in e || e.formula !== undefined)).map((e) => refOf(e.r, e.c))));
+    // If the cell that holds a shared formula is edited, its neighbours need their own copy.
+    const edited = new Set(cells.filter((e) => !e.resultOnly && ('value' in e || e.formula !== undefined)).map((e) => refOf(e.r, e.c)));
+    unshare(data, (text, ref) => edited.has(ref));
     const rows = new Map();
     let nextRow = 0;
     for (const row of kids(data, 'row')) {
@@ -103,27 +103,9 @@ export async function patchWorkbook(zip, sheets) {
     if (dropStaleCaches(doc, touched)) zip.file(path, serializeXml(doc));
   }
 
-  // Ask Excel to work every formula out again when it opens the file.
-  const wb = await readPart(zip, wbPath);
-  const wroot = wb.documentElement;
-  let calc = kid(wroot, 'calcPr');
-  if (!calc) {
-    calc = make(wroot, 'calcPr');
-    const after = ['oleSize', 'customWorkbookViews', 'pivotCaches', 'smartTagPr', 'smartTagTypes', 'webPublishing', 'fileRecoveryPr', 'webPublishObjects', 'extLst'];
-    wroot.insertBefore(calc, kids(wroot).find((k) => after.includes(k.localName)) || null);
-  }
-  calc.setAttribute('fullCalcOnLoad', '1');
-  zip.file(wbPath, serializeXml(wb));
-
-  // The calculation order list names every formula cell, so it must go if formulas changed.
-  const chain = relOf('calcChain');
-  if (formulasMoved && chain) {
-    const path = resolveTarget(wbPath, chain.getAttribute('Target'));
-    chain.remove();
-    zip.file(relsPath(wbPath), serializeXml(wbRels));
-    zip.remove(path);
-    await setContentType(zip, path, null);
-  }
+  // Excel works every formula out again when it opens the file. Its list of formula cells
+  // only has to go if formulas were added or removed.
+  await recalcOnOpen(zip, book, formulasMoved);
   return zipBytes(zip);
 }
 
@@ -145,43 +127,6 @@ export function dropStaleCaches(doc, touched) {
     }
   }
   return hit;
-}
-
-// "Shared" formulas are stored once and reused by their neighbours. If the cell that holds
-// the original is edited, each neighbour needs its own copy of the formula first.
-function unshare(data, edited) {
-  const masters = new Map();
-  for (const f of Array.from(data.getElementsByTagNameNS('*', 'f'))) {
-    if (f.getAttribute('t') !== 'shared') continue;
-    const si = f.getAttribute('si');
-    const ref = f.parentNode.getAttribute('r');
-    if (f.textContent) masters.set(si, { f, ref, text: f.textContent, hit: edited.has(ref), users: [] });
-    else masters.get(si)?.users.push({ f, ref });
-  }
-  for (const m of masters.values()) {
-    if (!m.hit) continue;
-    const from = splitRef(m.ref);
-    for (const u of m.users) {
-      const to = splitRef(u.ref);
-      u.f.textContent = shiftFormula(m.text, to.r - from.r, to.c - from.c);
-      for (const a of ['t', 'si', 'ref']) u.f.removeAttribute(a);
-    }
-  }
-}
-const splitRef = (ref) => ({ r: +/\d+$/.exec(ref)[0] - 1, c: colOf(ref) });
-
-// Moves the relative references in a formula, as copying a cell does.
-export function shiftFormula(text, dr, dc) {
-  const re = /("(?:[^"]|"")*")|('(?:[^']|'')+'!)|(\$?)([A-Z]{1,3})(\$?)(\d{1,7})(?![\w(.])|(\$?)([A-Z]{1,3}):(\$?)([A-Z]{1,3})(?![\w(])|(\$?)(\d+):(\$?)(\d+)|([A-Za-z_\\][\w.]*)/g;
-  const col = (abs, s) => { if (abs) return `$${s}`; const n = colNum(s) + dc; return n < 0 || n > 16383 ? null : colName(n); };
-  const row = (abs, s) => { if (abs) return `$${s}`; const n = +s + dr; return n < 1 || n > 1048576 ? null : String(n); };
-  const join = (a, b, sep = '') => (a === null || b === null ? '#REF!' : a + sep + b);
-  return text.replace(re, (m, quoted, sheet, ca, c, ra, r, c1a, c1, c2a, c2, r1a, r1, r2a, r2) => {
-    if (c && r) return join(col(ca, c), row(ra, r));
-    if (c1) return join(col(c1a, c1), col(c2a, c2), ':');
-    if (r1) return join(row(r1a, r1), row(r2a, r2), ':');
-    return m;
-  });
 }
 
 function writeValue(c, v, isFormula) {

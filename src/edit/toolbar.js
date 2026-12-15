@@ -24,7 +24,7 @@ const GROUPS = {
   align3: aligns,
   list: () => btn('bullet', 'Bullets', 'bullets') + btn('number', 'Numbering', 'numbers') + btn('outdent', 'Less indent (Shift+Tab)', 'outdent') + btn('indent', 'More indent (Tab)', 'indent'),
   row: () => btn('rowAdd', 'Add a table row below', 'rowAdd') + btn('rowDelete', 'Delete this table row', 'rowDelete'),
-  rowCsv: () => btn('rowAdd', 'Insert a row below', 'rowAdd') + btn('rowDelete', 'Delete the selected rows', 'rowDelete'),
+  rowsCols: () => btn('rowsAbove', 'Insert rows above', 'rowAbove') + btn('rowsBelow', 'Insert rows below', 'rowAdd') + btn('rowsDelete', 'Delete the selected rows', 'rowDelete') + btn('colsLeft', 'Insert columns to the left', 'colLeft') + btn('colsRight', 'Insert columns to the right', 'colAdd') + btn('colsDelete', 'Delete the selected columns', 'colDelete'),
   numFmt: () => `<select data-cmd="numFmt" title="Number format" class="wide">${FORMATS.map(([v, n]) => `<option value="${v.replace(/"/g, '&quot;')}">${n}</option>`).join('')}</select>`,
   slides: () => btn('slideAdd', 'New slide', 'slideAdd') + btn('slideCopy', 'Duplicate slide', 'copy') + btn('slideUp', 'Move slide up', 'up') + btn('slideDown', 'Move slide down', 'down') + btn('slideDelete', 'Delete slide', 'trash'),
   object: () => btn('textBox', 'Add a text box', 'textBox') + btn('objectDelete', 'Delete the selected object (Delete)', 'close'),
@@ -112,6 +112,39 @@ export function createEditBar(host, run) {
 
   let raf = 0;
   return { show, refresh: () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; refresh(); }); } };
+}
+
+// A small menu at a point on the page. items: [[key, text] or null for a line].
+export function popMenu(x, y, items, pick) {
+  document.querySelector('.pop-menu')?.remove();
+  const menu = document.createElement('div');
+  menu.className = 'pop-menu popover';
+  menu.setAttribute('role', 'menu');
+  for (const it of items) {
+    if (!it) { menu.append(document.createElement('hr')); continue; }
+    const b = document.createElement('button');
+    b.setAttribute('role', 'menuitem');
+    b.textContent = it[1];
+    b.addEventListener('click', () => { close(); pick(it[0]); });
+    menu.append(b);
+  }
+  const before = document.activeElement;
+  const close = () => { menu.remove(); before?.focus({ preventScroll: true }); document.removeEventListener('mousedown', away, true); window.removeEventListener('keydown', onKey, true); window.removeEventListener('wheel', close, true); };
+  const away = (e) => { if (!menu.contains(e.target)) close(); };
+  const onKey = (e) => {
+    const list = Array.from(menu.querySelectorAll('button'));
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (step) { e.preventDefault(); e.stopPropagation(); list[(list.indexOf(document.activeElement) + step + list.length) % list.length].focus(); }
+  };
+  document.body.append(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - r.width - 8))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - r.height - 8))}px`;
+  document.addEventListener('mousedown', away, true);
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('wheel', close, true);
+  menu.querySelector('button')?.focus();
 }
 
 // A question with buttons, in the app's own style. Resolves with the chosen key; Esc = last.
