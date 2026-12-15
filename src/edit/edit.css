@@ -1,0 +1,80 @@
+/* Editing: the formatting bar, questions, and each editor's own look. */
+#editbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 4px 12px; background: var(--surface); border-bottom: 1px solid var(--line); }
+#editbar select { height: 28px; max-width: 84px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font: inherit; padding: 0 4px; }
+#editbar select.wide { width: 140px; max-width: 140px; }
+#editbar select:focus-visible { outline: 2px solid var(--accent); }
+.icon-btn.on, .text-btn.on { background: var(--accent-soft); border-color: var(--accent); }
+.icon-btn:disabled { opacity: .35; cursor: default; }
+.icon-btn.glyph { font-size: 15px; font-family: Georgia, "Times New Roman", serif; }
+.icon-btn .ink { line-height: 1; border-bottom: 4px solid currentColor; padding: 0 2px; }
+.text-btn.labelled { gap: 6px; padding: 0 10px; }
+.text-btn.labelled [data-icon] { display: inline-flex; }
+.tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.color-menu { width: auto; right: auto; padding: 10px; }
+.swatches { display: grid; grid-template-columns: repeat(8, 22px); gap: 4px; margin-bottom: 8px; }
+.swatches button { width: 22px; height: 22px; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; padding: 0; }
+.swatches button:hover, .swatches button:focus-visible { outline: 2px solid var(--accent); }
+.color-menu label { cursor: pointer; gap: 6px; }
+.color-menu input { width: 26px; height: 20px; padding: 0; border: none; background: none; }
+.ask-back { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; background: rgba(30, 26, 23, .45); }
+.ask { width: min(420px, calc(100vw - 32px)); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--page-shadow); padding: 20px 22px; }
+.ask h2 { margin: 0 0 6px; font-size: 17px; overflow-wrap: anywhere; }
+.ask p { margin: 0 0 18px; color: var(--text-2); }
+.ask-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.ask-buttons button { padding: 8px 16px; font-size: 13px; }
+body.busy { cursor: progress; }
+::highlight(pv-find) { background: #FFD58A; color: #2E2622; }
+::highlight(pv-find-now) { background: #F2994A; color: #2E2622; }
+
+/* Word */
+.word-view.editing [data-host] { outline: none; white-space: pre-wrap; }
+.word-view.editing section > header, .word-view.editing section > footer, .word-view.editing section > ol { opacity: .55; user-select: none; }
+.word-view.editing td { outline: 1px dotted #b9b9b9; outline-offset: -1px; }
+.word-view.editing .pv-break { display: block; margin: 8px 0; border-top: 1px dashed #8a8a8a; color: #6b6b6b; font: 11px var(--font); text-align: center; user-select: none; }
+.word-view .pv-title { font-size: 28pt; font-weight: 700; margin-bottom: 6pt; }
+.word-view .pv-h1 { font-size: 16pt; font-weight: 700; color: #2F5496; margin-top: 12pt; }
+.word-view .pv-h2 { font-size: 13pt; font-weight: 700; color: #2F5496; margin-top: 2pt; }
+.word-view .pv-h3 { font-size: 12pt; font-weight: 700; color: #1F3763; margin-top: 2pt; }
+.word-view .pv-li-bullet, .word-view .pv-li-number { display: list-item !important; margin-left: 48px !important; }
+.word-view .pv-li-bullet::before, .word-view .pv-li-number::before { content: none !important; }
+.word-view .pv-li-bullet { list-style: disc outside; }
+.word-view .pv-li-number { list-style: decimal outside; }
+.word-view [data-ilvl="1"].pv-li-bullet, .word-view [data-ilvl="1"].pv-li-number { margin-left: 96px !important; }
+.word-view [data-ilvl="1"].pv-li-bullet { list-style-type: circle; }
+.word-view [data-ilvl="1"].pv-li-number { list-style-type: lower-alpha; }
+.word-view [data-ilvl="2"].pv-li-bullet, .word-view [data-ilvl="2"].pv-li-number { margin-left: 144px !important; }
+.word-view [data-ilvl="2"].pv-li-bullet { list-style-type: square; }
+.word-view [data-ilvl="2"].pv-li-number { list-style-type: lower-roman; }
+
+/* Excel */
+.excel-view.editing .grid-zoom { user-select: none; cursor: cell; }
+.excel-view.editing textarea.cell-val { resize: none; height: 26px; font: inherit; color: var(--text); background: var(--bg); overflow: auto; user-select: text; }
+.excel-view.editing textarea.cell-val:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.cell-editor { position: absolute; z-index: 5; box-sizing: border-box; min-height: 22px; margin: 0; padding: 1px 3px; border: 2px solid #36495C; outline: none; resize: none; overflow: hidden; background: #fff; color: #000; font: 11pt Calibri, "Segoe UI", Arial, sans-serif; line-height: 17px; white-space: pre-wrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); user-select: text; }
+
+/* PowerPoint */
+.ppt-view.editing .slide-wrap { overflow: visible; }
+.ppt-view.editing .ppt-main:focus { outline: none; }
+.ppt-view.editing .slide [data-tx] { outline: none; white-space: pre-wrap; min-height: 1em; }
+.ppt-view.editing .slide [data-tx] p { cursor: text; }
+.ppt-view.editing .slide .txt[style*="nowrap"] { white-space: pre !important; }
+.ppt-view.editing .slide .el { cursor: move; }
+.ppt-view.editing .slide-wrap .txt[data-prompt] { box-shadow: 0 0 0 1px #9aa7b3 inset; cursor: text; }
+.ppt-view.editing .slide-wrap .txt[data-prompt]::after { content: attr(data-prompt); position: absolute; inset: 0; display: grid; place-items: center; color: #7b8792; font-size: 20px; }
+.shape-frame { position: absolute; z-index: 3; margin: -2px; border: 2px solid #46607A; box-sizing: content-box; cursor: move; pointer-events: none; }
+/* Only the edge of the frame takes clicks, so the text inside stays reachable. */
+.shape-frame::before { content: ""; position: absolute; inset: -7px; pointer-events: auto; clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 10px 10px, calc(100% - 10px) 10px, calc(100% - 10px) calc(100% - 10px), 10px calc(100% - 10px), 10px 10px); }
+.shape-frame i { position: absolute; width: 10px; height: 10px; margin: -5px; background: #fff; border: 2px solid #46607A; border-radius: 50%; box-sizing: border-box; pointer-events: auto; }
+.shape-frame.typing { border-style: dashed; }
+.shape-frame.fixed { border-style: dotted; cursor: default; }
+.shape-frame.fixed i, .shape-frame.turned i { display: none; }
+.shape-frame [data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+.shape-frame [data-h="n"] { left: 50%; top: 0; cursor: ns-resize; }
+.shape-frame [data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+.shape-frame [data-h="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+.shape-frame [data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+.shape-frame [data-h="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+.shape-frame [data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+.shape-frame [data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
+
+@media print { #editbar, .tab-dot { display: none !important; } }

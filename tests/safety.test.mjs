@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import JSZip from 'jszip';
 import { checkZip, checkFile, isOleFile, FileCheckError } from '../src/lib/filecheck.js';
-import { clampMerges, sanitizeWorkbook, colIndex, colName } from '../src/lib/xlsxsafe.js';
+import { clampMerges, sanitizeWorkbook, unprefix, colIndex, colName } from '../src/lib/xlsxsafe.js';
 import { buildPrefix, rowAt, windowMerges, findCells, rangeToTsv, cellKey } from '../src/lib/gridwin.js';
 import { parseCsv } from '../src/lib/csv.js';
 import { formatValue } from '../src/lib/numfmt.js';
@@ -102,6 +102,15 @@ test('too many merges are dropped and ordinary merges are left alone', () => {
   assert.equal(res.clamped, 0);
   const plain = '<worksheet><dimension ref="A1:D4"/><mergeCells><mergeCell ref="B2:C3"/></mergeCells></worksheet>';
   assert.equal(clampMerges(plain).xml, plain);
+});
+
+test('workbooks with prefixed tags are rewritten to plain ones', async () => {
+  const zip = new JSZip();
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  zip.file('xl/workbook.xml', `<?xml version="1.0"?><x:workbook xmlns:x="${ns}"><x:sheets><x:sheet name="x:y" r:id="a" xmlns:r="urn:r"/></x:sheets></x:workbook>`);
+  zip.file('xl/styles.xml', `<styleSheet xmlns="${ns}"/>`);
+  assert.equal(await unprefix(zip), 1);
+  assert.equal(await zip.file('xl/workbook.xml').async('string'), `<?xml version="1.0"?><workbook xmlns="${ns}"><sheets><sheet name="x:y" r:id="a" xmlns:r="urn:r"/></sheets></workbook>`);
 });
 
 test('sanitizeWorkbook rewrites only the sheets that need it', async () => {

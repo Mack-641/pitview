@@ -80,6 +80,24 @@ test('drawing links are removed for ExcelJS and the parts can be put back', asyn
   assert.equal(await zip.file('xl/drawings/drawing1.xml').async('string'), '<wsDr/>');
 });
 
+test('cell comments are unlinked before ExcelJS reads the file, then put back', async () => {
+  const zip = new JSZip();
+  const rels = '<Relationships><Relationship Id="rId2" Type="http://x/comments" Target="/xl/comments1.xml"/><Relationship Id="rId1" Type="http://x/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/><Relationship Id="rId3" Type="http://x/table" Target="../tables/table1.xml"/></Relationships>';
+  zip.file('xl/worksheets/_rels/sheet1.xml.rels', rels);
+  zip.file('xl/drawings/vmlDrawing1.vml', '<xml/>');
+  const res = await stripDrawings(zip);
+  const out = await zip.file('xl/worksheets/_rels/sheet1.xml.rels').async('string');
+  assert.doesNotMatch(out, /comments|vmlDrawing/);
+  assert.match(out, /table1/);
+  res.restore();
+  assert.equal(await zip.file('xl/worksheets/_rels/sheet1.xml.rels').async('string'), rels);
+});
+
+test('links to table parts are removed, with or without content', () => {
+  assert.equal(stripDrawingLinks('<a/><tableParts count="1"><tablePart r:id="rId1"/></tableParts><b/>'), '<a/><b/>');
+  assert.equal(stripDrawingLinks('<a/><tableParts count="0"/><b/>'), '<a/><b/>');
+});
+
 test('resolvePath handles relative and absolute targets', () => {
   assert.equal(resolvePath('xl/worksheets/', '../drawings/drawing1.xml'), 'xl/drawings/drawing1.xml');
   assert.equal(resolvePath('xl/worksheets/', '/xl/drawings/drawing1.xml'), 'xl/drawings/drawing1.xml');

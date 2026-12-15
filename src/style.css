@@ -41,7 +41,7 @@ body {
   background: var(--bg);
   color: var(--text);
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto auto 1fr auto;
   grid-template-columns: minmax(0, 1fr); /* a long row of tabs scrolls instead of widening the window */
   overflow: hidden;
 }
@@ -127,8 +127,9 @@ button { font: inherit; color: inherit; }
 /* Fixed grid rows, so the hidden toolbar leaves an empty row rather than shifting the stage. */
 #topbar { grid-row: 1; }
 #toolbar { grid-row: 2; }
-#stage { grid-row: 3; position: relative; overflow: hidden; min-height: 0; }
-#statusbar { grid-row: 4; }
+#editbar { grid-row: 3; }
+#stage { grid-row: 4; position: relative; overflow: hidden; min-height: 0; }
+#statusbar { grid-row: 5; }
 #views, .view { position: absolute; inset: 0; }
 .view { overflow: auto; }
 

@@ -2,16 +2,21 @@
 //!
 //! The web front end does all the rendering. Rust only:
 //! - reads a file the user chose (whitelisted extensions, size cap), off the main thread,
+//! - writes an edited file, only where the user said in a Save dialog (see save.rs),
+//! - asks before the window closes while changes are unsaved,
 //! - hands over paths passed on the command line or by "Open with",
 //! - keeps a single window: a second launch forwards its files to the first,
 //! - stops the window from ever navigating away from the app or opening new windows.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use tauri::webview::{NewWindowResponse, Url};
-use tauri::{Emitter, Manager, WebviewWindowBuilder};
+use tauri::{Emitter, Manager, WebviewWindowBuilder, WindowEvent};
+
+mod save;
 
 const ALLOWED_EXT: &[&str] = &["docx", "docm", "doc", "xlsx", "xlsm", "xls", "csv", "pptx", "pptm", "ppt"];
 /// Largest file Pitview opens. The front end checks the same limit for dropped files.
@@ -20,6 +25,10 @@ const MAX_BYTES: u64 = 100 * 1024 * 1024;
 /// Paths the app was launched with, taken once by the front end.
 #[derive(Default)]
 struct InitialFiles(Mutex<Vec<String>>);
+
+/// True while a file has changes that aren't saved.
+#[derive(Default)]
+struct Unsaved(AtomicBool);
 
 fn is_allowed(path: &Path) -> bool {
     path.extension()
@@ -95,6 +104,17 @@ fn initial_files(state: tauri::State<'_, InitialFiles>) -> Vec<String> {
     std::mem::take(&mut *state.0.lock().unwrap())
 }
 
+#[tauri::command]
+fn set_unsaved(state: tauri::State<'_, Unsaved>, on: bool) {
+    state.0.store(on, Ordering::Relaxed);
+}
+
+/// Closes the window once the front end has dealt with unsaved changes.
+#[tauri::command]
+fn close_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.destroy().map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let cwd = std::env::current_dir().unwrap_or_default();
@@ -115,7 +135,25 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(InitialFiles(Mutex::new(initial)))
-        .invoke_handler(tauri::generate_handler![read_file, initial_files])
+        .manage(Unsaved::default())
+        .manage(save::SaveSpots::default())
+        .invoke_handler(tauri::generate_handler![
+            read_file,
+            initial_files,
+            set_unsaved,
+            close_window,
+            save::choose_save_path,
+            save::write_file
+        ])
+        // Only waits for the page when something is unsaved, so a busy page can always be closed.
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.state::<Unsaved>().0.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.emit("close-requested", ());
+                }
+            }
+        })
         // The window is built here (tauri.conf.json sets "create": false) so it can refuse
         // navigation and new windows. Document links open in the system browser instead,
         // through the opener plugin, and only on Ctrl+click.

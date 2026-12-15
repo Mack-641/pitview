@@ -1,11 +1,14 @@
 import './style.css';
+import './edit/edit.css';
 import { mountMascots, mascot } from './mascot.js';
 import { icon, mountIcons } from './icons.js';
 import { readCoreProps, formatDate, formatBytes } from './lib/props.js';
 import { checkFile, FileCheckError } from './lib/filecheck.js';
+import { createEditBar, ask } from './edit/toolbar.js';
 import {
   isTauri, EXTENSIONS, extOf, baseName, pickFiles, loadFile, onOpenRequests, onDrop,
   openExternal, setTitle, getRecent, addRecent, removeRecent, getSession, saveSession, samePath,
+  saveFile, setUnsaved, onCloseRequest, closeWindow,
 } from './platform.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -80,7 +83,17 @@ function viewerCtx(tab) {
     guardLinks,
     openLink: (url) => openExternal(url),
     readProps: (zip) => readCoreProps(zip).catch(() => ({})),
+    // Used by the editors.
+    changed: () => markChanged(tab),
+    selection: () => { if (tab === activeTab()) editBar.refresh(); },
+    save: (as) => save(tab, as),
   };
+}
+
+async function createEditor(kind, file, ctx) {
+  if (kind === 'word') return (await import('./edit/word-edit.js')).createWordEditor(file, ctx);
+  if (kind === 'ppt') return (await import('./edit/ppt-edit.js')).createPptEditor(file, ctx);
+  return (await import('./viewers/excel.js')).createExcelView(file, { ...ctx, edit: true });
 }
 
 async function createViewer(kind, file, ctx) {
@@ -134,6 +147,7 @@ async function openItem(item) {
   try {
     const file = await loadFile(item);
     tab.size = file.data.byteLength;
+    tab.data = file.data;
     const found = checkFile(file.data, kind);
     if (found?.legacy) {
       tab.kind = found.kind;
@@ -185,7 +199,7 @@ function renderTabs() {
     b.setAttribute('role', 'tab');
     b.tabIndex = 0;
     b.title = t.path || t.title;
-    b.innerHTML = `<span class="tab-kind ${t.kind}">${icon(t.kind, 16)}</span><span class="tab-title"></span><button class="tab-close" title="Close (Ctrl+W)">${icon('close', 14)}</button>`;
+    b.innerHTML = `<span class="tab-kind ${t.kind}">${icon(t.kind, 16)}</span><span class="tab-title"></span>${t.dirty ? '<span class="tab-dot" title="Not saved yet"></span>' : ''}<button class="tab-close" title="Close (Ctrl+W)">${icon('close', 14)}</button>`;
     b.querySelector('.tab-title').textContent = t.title;
     b.addEventListener('click', (e) => {
       if (e.target.closest('.tab-close')) closeTab(t.id);
@@ -209,6 +223,7 @@ function activate(id) {
   $('#toolbar').hidden = !tab || !tab.viewer;
   renderTabs();
   if (!tab) {
+    editBar.show(null);
     setTitle('Pitview');
     $('#status-left').textContent = 'Ready';
     $('#status-right').textContent = '';
@@ -219,6 +234,12 @@ function activate(id) {
   const v = tab.viewer;
   $('#btn-slideshow').hidden = !v?.slideshow;
   $('#btn-print').hidden = !v?.canPrint;
+  const canEdit = !!v && !tab.legacy && v.canEdit !== false;
+  $('#btn-edit').hidden = !canEdit;
+  $('#btn-edit').classList.toggle('on', !!v?.editing);
+  $('#btn-edit .label').textContent = v?.editing ? 'Done' : 'Edit';
+  $('#btn-save').hidden = !v || (!v.editing && !tab.dirty);
+  editBar.show(v?.editing ? v : null);
   $('#find-input').value = tab.query || '';
   $('#find-count').textContent = '';
   $('#info-pop').hidden = true;
@@ -227,17 +248,124 @@ function activate(id) {
     v.setZoom(tab.zoom);
     $('#zoom-label').textContent = `${Math.round(tab.zoom * 100)}%`;
     $('#status-left').textContent = v.status;
-    $('#status-right').textContent = `${KIND_LABEL[tab.kind]}${tab.legacy ? ' 97-2003' : ''} · ${formatBytes(tab.size)} · read-only`;
+    $('#status-right').textContent = `${KIND_LABEL[tab.kind]}${tab.legacy ? ' 97-2003' : ''} · ${formatBytes(tab.size)}${canEdit ? '' : ' · view only'}`;
   } else {
     $('#status-left').textContent = tab.failed ? 'Could not open this file' : 'Opening…';
     $('#status-right').textContent = '';
   }
 }
 
-function closeTab(id) {
-  const i = state.tabs.findIndex((t) => t.id === id);
-  if (i < 0) return;
+// ---------- Editing and saving ----------
+const editBar = createEditBar($('#editbar'), (name, value) => activeTab()?.viewer?.command?.(name, value));
+
+function markChanged(tab) {
+  tab.version = (tab.version || 0) + 1;
+  if (tab.dirty) return;
+  tab.dirty = true;
+  renderTabs();
+  if (tab === activeTab()) $('#btn-save').hidden = false;
+  tellUnsaved();
+}
+let toldUnsaved = false;
+function tellUnsaved() {
+  const on = state.tabs.some((t) => t.dirty);
+  if (on !== toldUnsaved) { toldUnsaved = on; setUnsaved(on).catch((e) => console.warn(e)); }
+}
+
+const toBuffer = (bytes) => (bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer);
+const working = (tab, on) => { tab.busy = on; document.body.classList.toggle('busy', on); };
+
+// Switches a tab between viewing and editing.
+async function setEditing(tab, on) {
+  if (!tab?.viewer || tab.busy || !!tab.viewer.editing === on) return;
+  if (on && (tab.legacy || tab.viewer.canEdit === false)) {
+    toast(tab.legacy ? 'This is an old Office format, which Pitview can show but not change.' : 'This file is too large to edit in Pitview.');
+    return;
+  }
+  working(tab, true);
+  const old = tab.viewer;
+  const at = old.slide;
+  try {
+    if (!on && tab.dirty) tab.data = toBuffer(await old.serialize());
+    const file = { name: tab.title, path: tab.path, data: tab.data };
+    const next = on ? await createEditor(tab.kind, file, viewerCtx(tab)) : await createViewer(tab.kind, file, viewerCtx(tab));
+    if (!state.tabs.includes(tab)) { next.destroy?.(); return; }
+    old.destroy?.();
+    tab.viewer = next;
+    tab.el.replaceWith(next.el);
+    tab.el = next.el;
+    tab.query = '';
+    if (tab === activeTab()) activate(tab.id); else next.el.hidden = true;
+    if (at) next.goTo?.(at);
+    if (on) next.focus?.();
+  } catch (err) {
+    console.error(err);
+    toast(`${on ? 'Couldn\'t open this for editing' : 'Couldn\'t finish editing'}: ${friendlyError(err, tab.kind)}`, 7000);
+  } finally { working(tab, false); }
+}
+
+// The first save of an opened file goes to a copy, unless the person picks the original.
+function copyName(name) {
+  const ext = extOf(name);
+  return `${name.slice(0, -ext.length - 1).replace(/ \(edited\)$/, '')} (edited).${ext}`;
+}
+
+// Returns true when the file was saved.
+async function save(tab, as = false) {
+  if (!tab?.viewer || tab.busy || (!tab.viewer.editing && !tab.dirty)) return false;
+  working(tab, true);
+  try {
+    const data = tab.viewer.editing ? toBuffer(await tab.viewer.serialize()) : tab.data;
+    const { version } = tab;
+    const dir = tab.path ? tab.path.slice(0, -baseName(tab.path).length) : null;
+    const spot = await saveFile(new Uint8Array(data), { id: as ? null : tab.saveId, name: tab.saveId ? tab.title : copyName(tab.title), dir });
+    if (!spot) return false;
+    tab.saveId = spot.id;
+    if (spot.path) { tab.path = spot.path; addRecent(spot.path); }
+    tab.title = spot.name;
+    tab.size = data.byteLength;
+    if (tab.version === version) tab.dirty = false; // unless something was typed meanwhile
+    tellUnsaved();
+    rememberSession();
+    renderTabs();
+    if (tab === activeTab()) {
+      setTitle(`${tab.title} - Pitview`);
+      $('#btn-save').hidden = !tab.viewer.editing && !tab.dirty;
+      $('#status-right').textContent = `${KIND_LABEL[tab.kind]} · ${formatBytes(tab.size)}`;
+    }
+    toast(`Saved ${tab.title}`);
+    return true;
+  } catch (err) {
+    console.error(err);
+    const msg = String(err?.message || err);
+    if (/changed outside Pitview/.test(msg)) {
+      working(tab, false);
+      const choice = await ask('This file changed outside Pitview', 'Another program saved it since you last did. Save your version under another name to keep both.', [['as', 'Save under another name'], ['cancel', 'Cancel']]);
+      return choice === 'as' ? save(tab, true) : false;
+    }
+    toast(`Couldn't save: ${msg}`, 8000);
+    return false;
+  } finally { working(tab, false); }
+}
+
+// Asks about unsaved changes. Returns true when the tab may go.
+async function mayClose(tab) {
+  if (!tab.dirty) return true;
+  activate(tab.id);
+  const choice = await ask(`Save changes to ${tab.title}?`, 'Your changes will be lost if you don\'t save them.', [['save', 'Save'], ['drop', 'Don\'t save'], ['cancel', 'Cancel']]);
+  return choice === 'drop' || (choice === 'save' && save(tab));
+}
+
+async function closeTab(id) {
+  const found = state.tabs.find((t) => t.id === id);
+  if (!found || found.asking) return;
+  found.asking = true;
+  const ok = await mayClose(found);
+  found.asking = false;
+  const i = state.tabs.indexOf(found);
+  if (!ok || i < 0) return;
   const [tab] = state.tabs.splice(i, 1);
+  tellUnsaved();
   tab.viewer?.destroy?.();
   tab.el.remove();
   rememberSession();
@@ -368,6 +496,10 @@ function printActive() {
   else window.print();
 }
 $('#btn-print').addEventListener('click', printActive);
+const toggleEdit = () => { const t = activeTab(); if (t) setEditing(t, !t.viewer?.editing); };
+$('#btn-edit').addEventListener('click', toggleEdit);
+$('#btn-save').addEventListener('mousedown', (e) => e.preventDefault()); // keep the caret where it is
+$('#btn-save').addEventListener('click', () => save(activeTab()));
 $('#btn-info').addEventListener('click', showInfo);
 $('#btn-slideshow').addEventListener('click', () => activeTab()?.viewer?.slideshow?.());
 $('#btn-find-next').addEventListener('click', () => stepFind(1));
@@ -381,8 +513,18 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('#info-pop, #btn-info')) $('#info-pop').hidden = true;
 });
 
+const EDIT_KEYS = { z: 'undo', y: 'redo', b: 'bold', i: 'italic', u: 'underline' };
 window.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
+  const key = e.key.toLowerCase();
+  if (mod && !e.altKey && EDIT_KEYS[key] && activeTab()?.viewer?.editing && !e.target.closest?.('input, textarea, select')) {
+    e.preventDefault();
+    activeTab().viewer.command(key === 'z' && e.shiftKey ? 'redo' : EDIT_KEYS[key]);
+    editBar.refresh();
+    return;
+  }
+  if (mod && key === 's') { e.preventDefault(); save(activeTab(), e.shiftKey); return; }
+  if (mod && key === 'e') { e.preventDefault(); toggleEdit(); return; }
   if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); openDialog(); }
   else if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); if (activeTab()?.viewer) { $('#find-input').focus(); $('#find-input').select(); } }
   else if (mod && e.key.toLowerCase() === 'w') { e.preventDefault(); if (state.active) closeTab(state.active); }
@@ -416,11 +558,24 @@ onDrop({
   drop: (items) => openItems(items),
 }).catch((e) => console.warn('Drag and drop unavailable', e));
 
+let closing = false;
+onCloseRequest({
+  unsaved: () => state.tabs.some((t) => t.dirty),
+  async ask() {
+    if (closing) return;
+    closing = true;
+    try {
+      for (const tab of state.tabs.filter((t) => t.dirty)) if (!await mayClose(tab)) return;
+      await closeWindow();
+    } finally { closing = false; }
+  },
+}).catch((e) => console.warn('Close check unavailable', e));
+
 onOpenRequests((items) => openItems(items)).catch((e) => console.warn('Open-with unavailable', e));
 
 if (isTauri) document.addEventListener('contextmenu', (e) => {
   // Keep the right-click menu for copying text, but hide the browser's reload and inspect items in release builds.
-  if (!import.meta.env.DEV && !window.getSelection()?.toString()) e.preventDefault();
+  if (!import.meta.env.DEV && !window.getSelection()?.toString() && !e.target.closest?.('[contenteditable="true"], input, textarea')) e.preventDefault();
 });
 
 renderRecent();
@@ -433,5 +588,7 @@ if (!isTauri || import.meta.env.DEV) window.pitview = {
   state,
   activate,
   closeTab,
+  setEditing: (on) => setEditing(activeTab(), on),
+  save: (as) => save(activeTab(), as),
   runFind: async (q) => { $('#find-input').value = q; return runFind(); },
 };

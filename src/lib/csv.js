@@ -25,8 +25,9 @@ function countOutsideQuotes(line, d) {
 
 // Parses CSV text into rows of strings. Stops at maxRows rows or maxCells fields so a huge
 // file can't exhaust memory; `truncated` then says so. Fields are sliced from the text
-// rather than built a character at a time, which keeps big files fast.
-export function parseCsv(text, delimiter = detectDelimiter(text), maxRows = 1_000_000, maxCells = 5_000_000) {
+// rather than built a character at a time, which keeps big files fast. Give `ends` an array
+// to also learn where each row's text ends, line break included.
+export function parseCsv(text, delimiter = detectDelimiter(text), maxRows = 1_000_000, maxCells = 5_000_000, ends = null) {
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   const D = delimiter.charCodeAt(0);
   const Q = 34;
@@ -77,11 +78,12 @@ export function parseCsv(text, delimiter = detectDelimiter(text), maxRows = 1_00
     rows.push(row);
     row = [];
     i += c === CR && text.charCodeAt(i + 1) === LF ? 2 : 1;
+    ends?.push(i);
     if (rows.length >= maxRows) return { rows, delimiter, truncated: i < n, reason: 'rows' };
     if (cells >= maxCells) return { rows, delimiter, truncated: i < n, reason: 'cells' };
   }
   if (endedOnDelimiter) row.push('');
-  if (row.length) rows.push(row);
+  if (row.length) { rows.push(row); ends?.push(n); }
   return { rows, delimiter, truncated: false };
 }
 

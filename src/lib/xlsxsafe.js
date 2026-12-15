@@ -135,14 +135,34 @@ export async function sanitizeWorkbook(zip, limits = MERGE_LIMITS) {
   return changed;
 }
 
+// Some programs write every tag with a prefix (<x:workbook>). That is valid, but ExcelJS
+// only knows the plain names, so this rewrites those parts. Returns the number changed.
+export async function unprefix(zip) {
+  let changed = 0;
+  for (const name of Object.keys(zip.files)) {
+    if (!/^xl\/.*\.xml$/i.test(name)) continue;
+    const xml = await zip.file(name).async('string');
+    const root = /^\uFEFF?\s*(?:<\?[^>]*\?>\s*|<!--[\s\S]*?-->\s*)*<([A-Za-z_][\w.-]*):[A-Za-z]\w*\b([^>]*)>/.exec(xml);
+    if (!root || !new RegExp(`\\bxmlns:${root[1]}\\s*=\\s*["']http://schemas\\.openxmlformats\\.org/spreadsheetml/2006/main["']`).test(root[2])) continue;
+    const p = root[1];
+    zip.file(name, xml.replace(new RegExp(`(</?)${p}:`, 'g'), '$1').replace(new RegExp(`(<[^>]*?\\s)xmlns:${p}(\\s*=)`, 'g'), '$1xmlns$2'));
+    changed++;
+  }
+  return changed;
+}
+
 // Pitview draws charts and pictures itself (see ooxmldraw.js), so ExcelJS never needs
 // the drawings. ExcelJS also fails on some valid drawings (for example ones that openpyxl
 // writes), which would stop the whole workbook opening. This removes the sheets' links to
 // their drawings and the drawing parts; restore() puts the parts back so they can be drawn.
 const DRAWING_LINKS = /<(?:[A-Za-z_][\w.-]*:)?(?:drawing|legacyDrawing|legacyDrawingHF|picture)\b[^>]*?(?:\/>|>\s*<\/(?:[A-Za-z_][\w.-]*:)?(?:drawing|legacyDrawing|legacyDrawingHF|picture)>)/g;
 
+// Table definitions go too: the cells hold everything shown, and ExcelJS fails when a
+// table's path is written in full.
+const TABLE_LINKS = /<((?:[A-Za-z_][\w.-]*:)?tableParts)\b(?:[^>]*\/>|[\s\S]*?<\/\1>)/g;
+
 export function stripDrawingLinks(xml) {
-  return xml.replace(DRAWING_LINKS, '');
+  return xml.replace(DRAWING_LINKS, '').replace(TABLE_LINKS, '');
 }
 
 export async function stripDrawings(zip) {
@@ -157,6 +177,16 @@ export async function stripDrawings(zip) {
     }
   }
   const saved = [];
+  // Cell comments live partly in xl/drawings, and ExcelJS fails when only half of them is
+  // there (or when their path is written in full). Pitview doesn't show them, so unlink them.
+  for (const name of Object.keys(zip.files)) {
+    if (!/^xl\/worksheets\/_rels\/[^/]+\.rels$/i.test(name)) continue;
+    const xml = await zip.file(name).async('string');
+    const out = xml.replace(/<(?:\w+:)?Relationship\b[^>]*\bType\s*=\s*["'][^"']*\/(?:comments|vmlDrawing|threadedComment)["'][^>]*?(?:\/>|>\s*<\/(?:\w+:)?Relationship>)/gi, '');
+    if (out === xml) continue;
+    saved.push([name, xml]);
+    zip.file(name, out);
+  }
   for (const name of Object.keys(zip.files)) {
     if (!/^xl\/drawings\//i.test(name) || zip.files[name].dir) continue;
     saved.push([name, await zip.file(name).async('uint8array')]);

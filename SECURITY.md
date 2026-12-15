@@ -4,7 +4,10 @@ Pitview opens files from strangers, so it is built to assume a document may be h
 
 ## How it is locked down
 
-- **Read-only and offline.** Files are never changed, the app makes no network requests,
+- **Writes only where you say.** The page can't name a path to write. It asks for a Save
+  dialog, and Rust keeps the path you picked and only writes there, only Office and CSV
+  types, through a temporary file.
+- **Offline.** The app makes no network requests,
   and its content security policy blocks them.
 - **No macros.** Macros in `.docm`, `.xlsm` and `.pptm` files never run.
 - **Checked before parsing.** Files over 100 MB, zip bombs and oversized merged ranges or

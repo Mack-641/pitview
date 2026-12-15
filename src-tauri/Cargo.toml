@@ -1,7 +1,7 @@
 [package]
 name = "pitview"
-version = "0.3.0"
-description = "Pitview: a light, read-only viewer for Word, Excel and PowerPoint files"
+version = "0.4.0"
+description = "Pitview: a light viewer and editor for Word, Excel and PowerPoint files"
 license = "MIT"
 authors = ["Mack"]
 edition = "2021"

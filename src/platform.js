@@ -36,6 +36,44 @@ export async function readPath(path) {
   return { name: baseName(path), path, data: data instanceof ArrayBuffer ? data : new Uint8Array(data).buffer };
 }
 
+// Saves a file (desktop: through Rust, which only writes where the user said; browser: a download).
+// `id` is the permission from an earlier save of the same file. Returns { id, path, name },
+// or null when the user cancels the dialog.
+export async function saveFile(bytes, { id = null, name, dir = null }) {
+  if (!isTauri) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes]));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    return { id: 1, path: null, name };
+  }
+  const { core } = await tauri();
+  const spot = id ? { id } : await core.invoke('choose_save_path', { name, dir });
+  if (!spot) return null;
+  const path = await core.invoke('write_file', bytes, { headers: { 'x-save-id': String(spot.id) } });
+  return { id: spot.id, path, name: baseName(path) };
+}
+
+// Tells Rust whether closing the window would lose work, so it asks first.
+export async function setUnsaved(on) {
+  if (!isTauri) return;
+  const { core } = await tauri();
+  await core.invoke('set_unsaved', { on });
+}
+export async function onCloseRequest({ unsaved, ask }) {
+  if (!isTauri) {
+    window.addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
+    return;
+  }
+  const { event } = await tauri();
+  await event.listen('close-requested', () => ask());
+}
+export async function closeWindow() {
+  const { core } = await tauri();
+  await core.invoke('close_window');
+}
+
 // Shows an Open dialog. Returns a list of { name, path?, data } or loaders for desktop paths.
 export async function pickFiles(fileInput) {
   if (isTauri) {

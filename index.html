@@ -39,11 +39,16 @@
     </div>
     <div class="spacer"></div>
     <div class="group">
+      <button class="text-btn labelled" id="btn-edit" title="Edit this file (Ctrl+E)" hidden><span data-icon="edit"></span><span class="label">Edit</span></button>
+      <button class="text-btn labelled" id="btn-save" title="Save (Ctrl+S). Ctrl+Shift+S saves under another name" hidden><span data-icon="save"></span><span class="label">Save</span></button>
+    </div>
+    <div class="group">
       <button class="icon-btn" id="btn-slideshow" title="Slideshow (F5)" data-icon="play" hidden></button>
       <button class="icon-btn" id="btn-print" title="Print (Ctrl+P)" data-icon="print"></button>
       <button class="icon-btn" id="btn-info" title="File info" data-icon="info"></button>
     </div>
   </nav>
+  <div id="editbar" role="toolbar" aria-label="Formatting" hidden></div>
 
   <main id="stage">
     <section id="home" class="home">

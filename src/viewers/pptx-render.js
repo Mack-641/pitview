@@ -258,20 +258,24 @@ export async function loadPresentation(zip) {
   const defaultTextStyle = kid(pres, 'defaultTextStyle');
   const slidePaths = kids(kid(pres, 'sldIdLst'), 'sldId').map((s) => presRels.get(relAttr(s, 'id'))?.target).filter(Boolean);
 
-  const layoutCache = new Map();
-  const masterCache = new Map();
-  const slides = [];
+  const pres0 = { pkg, width, height, slides: [], defaultTextStyle, layoutCache: new Map(), masterCache: new Map() };
   for (const slidePath of slidePaths) {
-    const doc = await pkg.xml(slidePath);
-    const root = doc?.documentElement;
-    if (!root) continue;
-    const rels = await pkg.rels(slidePath);
-    const layoutRel = [...rels.values()].find((r) => r.type === 'slideLayout');
-    const layout = layoutRel ? await loadLayout(pkg, layoutRel.target, layoutCache, masterCache) : null;
-    const notesRel = [...rels.values()].find((r) => r.type === 'notesSlide');
-    slides.push({ path: slidePath, root, rels, layout, hidden: attr(root, 'show') === '0', notesPath: notesRel?.target || null });
+    const slide = await loadSlide(pres0, slidePath);
+    if (slide) pres0.slides.push(slide);
   }
-  return { pkg, width, height, slides, defaultTextStyle };
+  return pres0;
+}
+
+export async function loadSlide(pres, slidePath) {
+  const { pkg } = pres;
+  const doc = await pkg.xml(slidePath);
+  const root = doc?.documentElement;
+  if (!root) return null;
+  const rels = await pkg.rels(slidePath);
+  const layoutRel = [...rels.values()].find((r) => r.type === 'slideLayout');
+  const layout = layoutRel ? await loadLayout(pkg, layoutRel.target, pres.layoutCache, pres.masterCache) : null;
+  const notesRel = [...rels.values()].find((r) => r.type === 'notesSlide');
+  return { path: slidePath, root, rels, layout, hidden: attr(root, 'show') === '0', notesPath: notesRel?.target || null };
 }
 
 export async function slideNotes(pres, slide) {
@@ -290,7 +294,9 @@ export function slideText(slide) {
 }
 
 // ---------- Rendering ----------
-export async function renderSlide(pres, slide, index) {
+// `tag(kind, node)`, when given, numbers the slide's own objects, text boxes, paragraphs and
+// runs, so the editor can tell which XML each thing on the page came from.
+export async function renderSlide(pres, slide, index, { tag = null } = {}) {
   const { layout } = slide;
   const master = layout?.master;
   const ctx = {
@@ -311,7 +317,7 @@ export async function renderSlide(pres, slide, index) {
   const showMaster = attr(layout?.root, 'showMasterSp') !== '0' && attr(slide.root, 'showMasterSp') !== '0';
   if (master && showMaster) await renderTree(el, master.spTree, { ...ctx, part: master, level: 'master' }, IDENTITY, true);
   if (layout && attr(slide.root, 'showMasterSp') !== '0') await renderTree(el, layout.spTree, { ...ctx, part: layout, level: 'layout' }, IDENTITY, true);
-  await renderTree(el, path(slide.root, 'cSld', 'spTree'), { ...ctx, part: slide, level: 'slide' }, IDENTITY, false);
+  await renderTree(el, path(slide.root, 'cSld', 'spTree'), { ...ctx, part: slide, level: 'slide', tag }, IDENTITY, false);
   return el;
 }
 
@@ -446,8 +452,11 @@ function inherited(node, ctx) {
 
 async function renderTree(container, spTree, ctx, t, skipPlaceholders) {
   if (!spTree) return;
+  const ctx0 = ctx;
   for (let node of Array.from(spTree.children)) {
+    if (ctx0.tag && ctx0.topId === undefined) ctx = { ...ctx0, topId: ctx0.tag('s', node) };
     if (node.localName === 'AlternateContent') {
+      ctx = { ...ctx, tag: null }; // two versions of one object: it can be deleted but not changed
       node = (kid(node, 'Fallback') || kid(node, 'Choice'))?.firstElementChild;
       if (!node) continue;
     }
@@ -481,8 +490,9 @@ async function renderGroup(container, node, ctx, t) {
   await renderTree(container, node, { ...ctx, groupFill: groupFill || ctx.groupFill }, inner, false);
 }
 
-function placeElement(container, box, cls = 'el') {
+function placeElement(container, box, cls = 'el', topId = undefined) {
   const el = document.createElement('div');
+  if (topId !== undefined) el.dataset.s = topId;
   el.className = cls;
   el.style.left = `${box.x}px`;
   el.style.top = `${box.y}px`;
@@ -624,7 +634,7 @@ async function renderShape(container, node, ctx, t) {
   for (const c of chain) if (!xfrm) xfrm = kid(kid(c.node, 'spPr'), 'xfrm');
   const box = boxOf(xfrm, t);
   if (!box) return;
-  const el = placeElement(container, box);
+  const el = placeElement(container, box, 'el', ctx.topId);
 
   // Geometry, fill and outline drawn as SVG.
   const geom = kid(spPr, 'prstGeom');
@@ -703,7 +713,7 @@ async function renderPicture(container, node, ctx, t) {
   for (const c of chain) if (!xfrm) xfrm = kid(kid(c.node, 'spPr'), 'xfrm');
   const box = boxOf(xfrm, t);
   if (!box) return;
-  const el = placeElement(container, box);
+  const el = placeElement(container, box, 'el', ctx.topId);
   el.style.overflow = 'hidden';
   const blipFill = kid(node, 'blipFill');
   const blip = kid(blipFill, 'blip');
@@ -745,7 +755,7 @@ async function renderGraphicFrame(container, node, ctx, t) {
   if (!box) return;
   const data = path(node, 'graphic', 'graphicData');
   const uri = attr(data, 'uri') || '';
-  const el = placeElement(container, box);
+  const el = placeElement(container, box, 'el', ctx.topId);
   if (uri.endsWith('/table')) {
     await renderTable(el, kid(data, 'tbl'), ctx);
   } else if (uri.endsWith('/chart')) {
@@ -818,6 +828,7 @@ async function renderTable(el, tbl, ctx) {
       const holder = document.createElement('div');
       td.append(holder);
       const txBody = kid(tc, 'txBody');
+      if (txBody && ctx.tag) { holder.className = 'cell-txt'; holder.dataset.tx = ctx.tag('tx', txBody); }
       if (txBody) await renderParagraphs(holder, txBody, [], { ...ctx, defaultColor: header && !fill ? '#FFFFFF' : null, defaultBold: header }, 18 * 4 / 3, 'other');
       tr.append(td);
     }
@@ -839,10 +850,14 @@ async function renderText(el, txBody, node, chain, ctx, box) {
   const bodyPrs = [kid(txBody, 'bodyPr'), ...chain.map((c) => path(c.node, 'txBody', 'bodyPr'))];
   const bp = (name) => { for (const b of bodyPrs) { const v = attr(b, name); if (v != null) return v; } return null; };
   const hasText = Array.from(txBody.getElementsByTagNameNS('*', 't')).some((n) => n.textContent.length);
-  if (!hasText) return;
+  if (!hasText && !ctx.tag) return;
 
   const txt = document.createElement('div');
   txt.className = 'txt';
+  if (ctx.tag) {
+    txt.dataset.tx = ctx.tag('tx', txBody);
+    if (ph && !hasText) txt.dataset.prompt = TITLE_TYPES.has(ph.type) ? 'Click to add a title' : 'Click to add text';
+  }
   const geom = kid(kid(node, 'spPr'), 'prstGeom');
   const inset = geom && box ? presetTextInsets(attr(geom, 'prst'), box.w, box.h, kid(geom, 'avLst')) : null;
   if (inset) txt.style.inset = `${inset.t}px ${inset.r}px ${inset.b}px ${inset.l}px`;
@@ -866,6 +881,7 @@ async function renderText(el, txBody, node, chain, ctx, box) {
     }
   }
   if (box.flipV) txt.style.transform = 'rotate(180deg)';
+  if (ctx.tag) txt.dataset.scale = String(fontScale);
 
   const lstStyles = [kid(txBody, 'lstStyle'), ...chain.map((c) => path(c.node, 'txBody', 'lstStyle'))];
   const kind = txStyleKind(ph);
@@ -923,6 +939,7 @@ async function renderParagraphs(target, txBody, lstStyles, ctx, defaultSizePx, k
     const ownR = [kid(pPr, 'defRPr'), kid(kid(lstStyles[0], `lvl${lvl + 1}pPr`), 'defRPr')].filter(Boolean);
     const colorOfRun = (rPr) => resolveRunColor([rPr, ...ownR], defR, ctx);
     const para = document.createElement('p');
+    if (ctx.tag) para.dataset.p = ctx.tag('p', p);
 
     const algn = firstAttr(pChain, 'algn');
     para.style.textAlign = { ctr: 'center', r: 'right', just: 'justify', dist: 'justify' }[algn] || 'left';
@@ -963,6 +980,7 @@ async function renderParagraphs(target, txBody, lstStyles, ctx, defaultSizePx, k
     if (bulletOwner && hasRuns && !kid(bulletOwner, 'buNone')) {
       const bu = document.createElement('span');
       bu.className = 'bul';
+      if (ctx.tag) { bu.dataset.skip = ''; bu.contentEditable = 'false'; }
       const buChar = kid(bulletOwner, 'buChar');
       const auto = kid(bulletOwner, 'buAutoNum');
       if (buChar) bu.textContent = attr(buChar, 'char') || '•';
@@ -992,11 +1010,20 @@ async function renderParagraphs(target, txBody, lstStyles, ctx, defaultSizePx, k
       para.append(span);
     }
     for (const r of runs) {
-      if (r.localName === 'br') { para.append(document.createElement('br')); continue; }
+      if (r.localName === 'br') {
+        const br = document.createElement('br');
+        if (ctx.tag) br.dataset.r = ctx.tag('r', r);
+        para.append(br);
+        continue;
+      }
       const rPr = kid(r, 'rPr');
       let text = kid(r, 't')?.textContent ?? '';
       if (r.localName === 'fld' && attr(r, 'type') === 'slidenum') text = String(ctx.slideNumber);
       const span = document.createElement('span');
+      if (ctx.tag) {
+        span.dataset.r = ctx.tag('r', r);
+        if (r.localName === 'fld') { span.dataset.atom = ''; span.contentEditable = 'false'; }
+      }
       const rChain = [rPr, ...defR].filter(Boolean);
       span.style.fontSize = `${sizeOf(rPr)}px`;
       const b = firstAttr(rChain, 'b');

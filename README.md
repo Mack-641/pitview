@@ -1,10 +1,10 @@
 # Pitview
 
-A light, read-only viewer for Word, Excel and PowerPoint files. It opens `.docx`, `.xlsx` and `.pptx`, and the older `.doc`, `.xls` and `.ppt`, without Microsoft Office, starts fast and installs in a few MB. It is part of the same small-app family as Pitstamp and Pitnotes, with its own mascot: an original drawing of a blue-grey pitbull in reading glasses (no photos used).
+A light viewer and editor for Word, Excel and PowerPoint files. It opens `.docx`, `.xlsx` and `.pptx`, and the older `.doc`, `.xls` and `.ppt`, without Microsoft Office, starts fast and installs in a few MB. It is part of the same small-app family as Pitstamp and Pitnotes, with its own mascot: an original drawing of a blue-grey pitbull in reading glasses (no photos used).
 
 ![Home screen](screenshots/02-home.png)
 
-Version 0.3.0. See [What changed in 0.3.0](#what-changed-in-030) for charts and the old Office formats, and [What changed in 0.2.0](#what-changed-in-020) for the fixes from the code review.
+Version 0.4.0. See [What changed in 0.4.0](#what-changed-in-040) for editing, [What changed in 0.3.0](#what-changed-in-030) for charts and the old Office formats, and [What changed in 0.2.0](#what-changed-in-020) for the fixes from the code review.
 
 ## What it does
 
@@ -13,7 +13,8 @@ Version 0.3.0. See [What changed in 0.3.0](#what-changed-in-030) for charts and 
 - **PowerPoint** (`.pptx`, `.pptm`, `.ppt`): slides with a thumbnail strip, speaker notes, shapes, pictures, tables, charts and theme colours, plus a full-screen slideshow (`F5`).
 - **Everywhere:** tabs for several files, find in the document (`Ctrl+F`, stops at 5,000 matches), zoom and fit, print, file details, light and dark themes, drag and drop, "Open with", a recent files list, and "Reopen last files" on the home screen.
 - **Safe with hostile files:** files over 100 MB, zip bombs, huge or overlapping merged ranges, very wide or tall sheets, password-protected and old binary files each get a plain message or a trimmed view instead of a freeze.
-- **Read-only and offline:** nothing is edited or uploaded, and macros in `.docm`/`.xlsm`/`.pptm` files never run.
+- **Editing:** press Edit (Ctrl+E) to change `.docx`, `.docm`, `.xlsx`, `.xlsm`, `.csv`, `.pptx` and `.pptm` files. The first save offers a copy named "(edited)", so the original stays as it was unless you pick it.
+- **Offline:** nothing is uploaded, and macros in `.docm`/`.xlsm`/`.pptm` files never run.
 
 ## Run it
 
@@ -76,6 +77,17 @@ Security: a strict content security policy (no remote scripts, frames or network
 **File types are registered for "Open with" only.** Installing Pitview never makes it the default app for Word, Excel or PowerPoint files. On Windows a small NSIS hook (`src-tauri/windows/open-with.nsh`) adds Pitview to the "Open with" list; on macOS the types are declared with rank "Alternate"; on Linux the `.desktop` file lists the types.
 
 `npm audit` reports issues in some of ExcelJS's Node-only dependencies (archiver, unzipper and others). Those packages are not in the browser build Pitview uses, so they aren't part of the app.
+
+## What changed in 0.4.0
+
+Pitview can now edit the newer Office formats and CSV. The old formats (`.doc`, `.xls`, `.ppt`) stay view-only.
+
+- **How saving works:** Pitview changes only the parts of the file you edited and copies everything else across as it was, so features it doesn't understand survive. It writes to a temporary file first, then swaps it in. It won't overwrite a file another program changed since your last save.
+- **Word:** text, font, size, colour, bold/italic/underline/strikethrough, styles, alignment, bullets and numbering, and table rows. Not editable: headers and footers, footnotes, text inside drawn shapes, pictures. Protected documents are refused.
+- **Excel:** values, formulas, fonts, fills, alignment and number formats, with copy, paste and undo. Formulas are worked out as you type; one that uses a function Pitview doesn't know keeps its last result until the file is opened in Excel. Not possible: inserting or deleting rows, columns or sheets, and changing array formulas or protected sheets.
+- **CSV:** cells and rows. Rows you don't touch are written back exactly as they were.
+- **PowerPoint:** text, text boxes, fills, moving, resizing and deleting objects, and adding, copying, moving and deleting slides. Not editable: speaker notes, charts, SmartArt and master slides; new pictures can't be added.
+- **Also fixed:** workbooks with threaded comments, with prefixed tags (`<x:workbook>`) or with tables linked by full path now open.
 
 ## What changed in 0.3.0
 
