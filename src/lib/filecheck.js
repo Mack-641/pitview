@@ -49,9 +49,9 @@ export function checkZip(buffer, limits = LIMITS) {
   const cdSize = view.getUint32(eocd + 12, true);
   const cdOffset = view.getUint32(eocd + 16, true);
   if (count === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
-    throw new FileCheckError('The file uses a zip format for files over 4 GB, which LiteOffice does not open.', 'zip64');
+    throw new FileCheckError('The file uses a zip format for files over 4 GB, which Pitview does not open.', 'zip64');
   }
-  if (count > limits.maxEntries) throw new FileCheckError(`The file has ${count.toLocaleString()} parts, more than LiteOffice opens.`, 'too-many');
+  if (count > limits.maxEntries) throw new FileCheckError(`The file has ${count.toLocaleString()} parts, more than Pitview opens.`, 'too-many');
   if (cdOffset + cdSize > n) throw new FileCheckError('The file is damaged (its zip directory points past the end).', 'corrupt');
 
   const entries = [];
@@ -69,7 +69,7 @@ export function checkZip(buffer, limits = LIMITS) {
     if (p + 46 + nameLen > n) throw new FileCheckError('The file is damaged (bad zip directory entry).', 'corrupt');
     const name = new TextDecoder().decode(bytes.subarray(p + 46, p + 46 + nameLen));
     if (size === 0xffffffff || compressed === 0xffffffff) {
-      throw new FileCheckError('The file uses a zip format for files over 4 GB, which LiteOffice does not open.', 'zip64');
+      throw new FileCheckError('The file uses a zip format for files over 4 GB, which Pitview does not open.', 'zip64');
     }
     const media = /(^|\/)(media|embeddings)\//i.test(name);
     if (!media && size > limits.xmlPart) {
@@ -93,7 +93,7 @@ export function checkZip(buffer, limits = LIMITS) {
 export function sniffOle(bytes) {
   let cfb;
   try { cfb = readCfb(bytes); } catch {
-    throw new FileCheckError('This file is damaged, so LiteOffice can\'t read it.', 'corrupt');
+    throw new FileCheckError('This file is damaged, so Pitview can\'t read it.', 'corrupt');
   }
   if (cfb.has('EncryptionInfo') || cfb.has('EncryptedPackage')) {
     throw new FileCheckError('This file is protected with a password. Open it in Office, remove the password and save it again, then open it here.', 'encrypted');
@@ -101,7 +101,7 @@ export function sniffOle(bytes) {
   if (cfb.has('WordDocument')) return { kind: 'word', legacy: true };
   if (cfb.has('Workbook') || cfb.has('Book')) return { kind: 'excel', legacy: true };
   if (cfb.has('PowerPoint Document')) return { kind: 'ppt', legacy: true };
-  throw new FileCheckError("This is an older kind of Office or Windows file that LiteOffice doesn't open.", 'ole');
+  throw new FileCheckError("This is an older kind of Office or Windows file that Pitview doesn't open.", 'ole');
 }
 
 // Checks the bytes of a file of the given kind (word, excel, ppt, csv) before parsing.

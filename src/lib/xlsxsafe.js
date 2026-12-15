@@ -135,7 +135,7 @@ export async function sanitizeWorkbook(zip, limits = MERGE_LIMITS) {
   return changed;
 }
 
-// LiteOffice draws charts and pictures itself (see ooxmldraw.js), so ExcelJS never needs
+// Pitview draws charts and pictures itself (see ooxmldraw.js), so ExcelJS never needs
 // the drawings. ExcelJS also fails on some valid drawings (for example ones that openpyxl
 // writes), which would stop the whole workbook opening. This removes the sheets' links to
 // their drawings and the drawing parts; restore() puts the parts back so they can be drawn.

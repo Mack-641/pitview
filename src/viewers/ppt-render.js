@@ -139,7 +139,7 @@ function drawPicture(el, sh, pres) {
     const d = document.createElement('div');
     d.className = 'unsupported';
     const f = sh.picture.format;
-    d.textContent = f === 'missing' ? 'Picture that LiteOffice couldn\'t find' : `Picture (${f.toUpperCase()} format isn't shown)`;
+    d.textContent = f === 'missing' ? 'Picture that Pitview couldn\'t find' : `Picture (${f.toUpperCase()} format isn't shown)`;
     el.append(d);
     return;
   }

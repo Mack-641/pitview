@@ -266,7 +266,7 @@ export async function createExcelView(file, ctx) {
     note = `CSV · ${delimiter === '\t' ? 'tab' : `"${delimiter}"`} separated`;
     if (truncated) {
       note += ` · first ${rows.length.toLocaleString()} rows`;
-      notices.push(`This CSV is very large, so LiteOffice shows the first ${rows.length.toLocaleString()} rows${reason === 'cells' ? ' (5 million cells)' : ''}.`);
+      notices.push(`This CSV is very large, so Pitview shows the first ${rows.length.toLocaleString()} rows${reason === 'cells' ? ' (5 million cells)' : ''}.`);
     }
   } else {
     const [{ default: ExcelJS }, { default: JSZip }] = await Promise.all([
@@ -282,7 +282,7 @@ export async function createExcelView(file, ctx) {
     if (fixed || stripped.changed) data = await zip.generateAsync({ type: 'arraybuffer', compression: 'STORE' });
     stripped.restore();
     if (fixed) {
-      notices.push(`LiteOffice trimmed or skipped ${fixed.toLocaleString()} merged-cell range${fixed === 1 ? '' : 's'} that ${fixed === 1 ? 'was' : 'were'} too big, too many or overlapping.`);
+      notices.push(`Pitview trimmed or skipped ${fixed.toLocaleString()} merged-cell range${fixed === 1 ? '' : 's'} that ${fixed === 1 ? 'was' : 'were'} too big, too many or overlapping.`);
     }
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(data);
@@ -416,7 +416,7 @@ export async function createExcelView(file, ctx) {
     notices.length = 0;
     if (m.colsCut && !m.colsCutShown) {
       m.colsCutShown = true;
-      msgs.push(`"${m.name}" uses ${m.colsCut.toLocaleString()} columns; LiteOffice shows up to column ZZ (702).`);
+      msgs.push(`"${m.name}" uses ${m.colsCut.toLocaleString()} columns; Pitview shows up to column ZZ (702).`);
     }
     if (msgs.length) ctx.toast(msgs.join(' '), 6000);
     showObjects(i);
@@ -513,7 +513,7 @@ export async function createExcelView(file, ctx) {
   function objectHtml(o, box) {
     if (o.kind === 'chart' && o.chart) return chartSvg(o.chart, box.w, box.h);
     if (o.kind === 'picture' && o.url) return `<img alt="" draggable="false" src="${esc(o.url)}">`;
-    const what = o.kind === 'picture' ? 'Picture in a format LiteOffice can\'t show' : o.kind === 'chart' ? 'Chart that LiteOffice couldn\'t read' : 'Shapes (not shown in this version)';
+    const what = o.kind === 'picture' ? 'Picture in a format Pitview can\'t show' : o.kind === 'chart' ? 'Chart that Pitview couldn\'t read' : 'Shapes (not shown in this version)';
     return `<div class="draw-missing">${esc(what)}</div>`;
   }
 

@@ -66,7 +66,7 @@ export function readPpt(input) {
   try { cfb = readCfb(input); } catch { throw new PptError('not-ppt', 'This file is damaged or is not a PowerPoint file.'); }
   if (cfb.has('EncryptedPackage') || cfb.has('EncryptedSummary')) throw new PptError('encrypted', 'This presentation is protected with a password.');
   if (!cfb.has('PowerPoint Document')) {
-    if (cfb.has('PP40') || cfb.has('Header')) throw new PptError('old-ppt', 'This presentation was saved by PowerPoint 95 or older, which LiteOffice can\'t read.');
+    if (cfb.has('PP40') || cfb.has('Header')) throw new PptError('old-ppt', 'This presentation was saved by PowerPoint 95 or older, which Pitview can\'t read.');
     throw new PptError('not-ppt', 'This file is not a PowerPoint presentation.');
   }
   const s = new Stream(cfb.read('PowerPoint Document'));

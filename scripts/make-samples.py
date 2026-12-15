@@ -1,4 +1,4 @@
-"""Make the sample Word, Excel, PowerPoint and CSV files used for testing LiteOffice.
+"""Make the sample Word, Excel, PowerPoint and CSV files used for testing Pitview.
 
 Needs: pip install python-docx openpyxl python-pptx
 Writes into ./samples/
@@ -33,7 +33,7 @@ TAN = RGBColor(0xB5, 0x75, 0x3C)
 def make_docx():
     d = Document()
     d.core_properties.title = "Dog walking service: Quarterly report"
-    d.core_properties.author = "LiteOffice samples"
+    d.core_properties.author = "Pitview samples"
     h = d.add_heading("Dog walking service: Quarterly report", 0)
     p = d.add_paragraph()
     p.add_run("Prepared for the ").italic = True

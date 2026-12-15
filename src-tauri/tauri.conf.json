@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "LiteOffice",
+  "productName": "Pitview",
   "version": "0.3.0",
-  "identifier": "app.liteoffice.viewer",
+  "identifier": "app.pitview.reader",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "LiteOffice",
+        "title": "Pitview",
         "width": 1200,
         "height": 800,
         "minWidth": 720,

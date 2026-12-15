@@ -185,7 +185,7 @@ export function readXls(input) {
   if (!bof || (bof.type !== 0x0809 && bof.type !== 0x0409 && bof.type !== 0x0209)) throw new XlsError('The workbook is damaged (no start record).', 'corrupt');
   const version = bof.data.length >= 2 ? bof.data[0] | (bof.data[1] << 8) : 0;
   if (bof.type !== 0x0809 || version < 0x0600) {
-    throw new XlsError('This is an Excel 5.0 or older workbook, which LiteOffice does not open. Open it in Excel and save it as .xlsx.', 'old-biff');
+    throw new XlsError('This is an Excel 5.0 or older workbook, which Pitview does not open. Open it in Excel and save it as .xlsx.', 'old-biff');
   }
 
   const wb = {
@@ -289,7 +289,7 @@ export function readXls(input) {
     if (sh.kind !== 0) continue; // chart sheets and macro sheets aren't shown
     sheets.push(readSheet(stream, sh, wb));
   }
-  if (!sheets.length) throw new XlsError('This workbook has no worksheets that LiteOffice can show.', 'empty');
+  if (!sheets.length) throw new XlsError('This workbook has no worksheets that Pitview can show.', 'empty');
   return { worksheets: sheets };
 }
 

@@ -1,6 +1,6 @@
-# LiteOffice
+# Pitview
 
-A light, read-only viewer for Word, Excel and PowerPoint files. It opens `.docx`, `.xlsx` and `.pptx`, and the older `.doc`, `.xls` and `.ppt`, without Microsoft Office, starts fast and installs in a few MB. It is part of the same small-app family as LitePDF and PitNotes, with its own mascot: an original drawing of a blue-grey pitbull in reading glasses (no photos used).
+A light, read-only viewer for Word, Excel and PowerPoint files. It opens `.docx`, `.xlsx` and `.pptx`, and the older `.doc`, `.xls` and `.ppt`, without Microsoft Office, starts fast and installs in a few MB. It is part of the same small-app family as Pitstamp and Pitnotes, with its own mascot: an original drawing of a blue-grey pitbull in reading glasses (no photos used).
 
 ![Home screen](screenshots/02-home.png)
 
@@ -62,26 +62,26 @@ On macOS use `Cmd`.
 
 ## How it's built
 
-[Tauri 2](https://tauri.app) with a Vite + plain JavaScript front end, the same stack as LitePDF.
+[Tauri 2](https://tauri.app) with a Vite + plain JavaScript front end, the same stack as Pitstamp.
 
 - Word: [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (Apache-2.0)
-- Excel: [ExcelJS](https://github.com/exceljs/exceljs) browser build (MIT), with LiteOffice's own number-format code (`src/lib/numfmt.js`) and CSV parser (`src/lib/csv.js`)
-- PowerPoint: LiteOffice's own renderer (`src/viewers/pptx-render.js`) on [JSZip](https://stuk.github.io/jszip/) (MIT or GPLv3, used under MIT)
-- Charts (Excel and PowerPoint): LiteOffice's own chart reader and SVG drawing (`src/lib/chart.js`, `src/lib/ooxmldraw.js`)
-- Old formats: LiteOffice's own readers, written for hostile input: `src/lib/cfb.js` (the compound-file container), `src/lib/doc.js` (Word 97), `src/lib/xls.js` (Excel 97, BIFF8) and `src/lib/ppt.js` with `src/viewers/ppt-render.js` (PowerPoint 97). No new dependencies: SheetJS, the usual `.xls` library, has known security issues in its npm release, so it isn't used.
+- Excel: [ExcelJS](https://github.com/exceljs/exceljs) browser build (MIT), with Pitview's own number-format code (`src/lib/numfmt.js`) and CSV parser (`src/lib/csv.js`)
+- PowerPoint: Pitview's own renderer (`src/viewers/pptx-render.js`) on [JSZip](https://stuk.github.io/jszip/) (MIT or GPLv3, used under MIT)
+- Charts (Excel and PowerPoint): Pitview's own chart reader and SVG drawing (`src/lib/chart.js`, `src/lib/ooxmldraw.js`)
+- Old formats: Pitview's own readers, written for hostile input: `src/lib/cfb.js` (the compound-file container), `src/lib/doc.js` (Word 97), `src/lib/xls.js` (Excel 97, BIFF8) and `src/lib/ppt.js` with `src/viewers/ppt-render.js` (PowerPoint 97). No new dependencies: SheetJS, the usual `.xls` library, has known security issues in its npm release, so it isn't used.
 - Rust side (`src-tauri/src/lib.rs`): reads only the supported file types (100 MB cap, read off the main thread), passes files from the command line or a second launch to the open window, and handles macOS "Open with".
 
 Security: a strict content security policy (no remote scripts, frames or network; the dev-server socket is added only by `npm run dev`), document text is inserted as text, Word output is stripped of scripts and event handlers, pictures are local `blob:`/`data:` URLs, the window refuses to navigate away from the app or open new windows, and links open only when you `Ctrl+click` them (http, https and mailto only, also enforced in the Tauri capability). Before parsing, every Office file's zip directory is checked (total size, part sizes, compression ratio, part count), and merged ranges are clamped before ExcelJS sees them.
 
-**File types are registered for "Open with" only.** Installing LiteOffice never makes it the default app for Word, Excel or PowerPoint files. On Windows a small NSIS hook (`src-tauri/windows/open-with.nsh`) adds LiteOffice to the "Open with" list; on macOS the types are declared with rank "Alternate"; on Linux the `.desktop` file lists the types.
+**File types are registered for "Open with" only.** Installing Pitview never makes it the default app for Word, Excel or PowerPoint files. On Windows a small NSIS hook (`src-tauri/windows/open-with.nsh`) adds Pitview to the "Open with" list; on macOS the types are declared with rank "Alternate"; on Linux the `.desktop` file lists the types.
 
-`npm audit` reports issues in some of ExcelJS's Node-only dependencies (archiver, unzipper and others). Those packages are not in the browser build LiteOffice uses, so they aren't part of the app.
+`npm audit` reports issues in some of ExcelJS's Node-only dependencies (archiver, unzipper and others). Those packages are not in the browser build Pitview uses, so they aren't part of the app.
 
 ## What changed in 0.3.0
 
 - **Charts:** Excel and PowerPoint charts are drawn from the values saved in the file (bar, column, line, area, pie, doughnut and scatter, with titles, legends and axes). If a workbook has no saved values, they're read from the cells. Other chart types (radar, stock, surface, bubble) show a labelled box.
 - **Excel pictures** (PNG, JPEG, GIF, BMP, WebP) are drawn where the file anchors them; charts and pictures in frozen rows stay in place when you scroll, and they print with the sheet.
-- **Old Office formats:** `.doc`, `.xls` and `.ppt` open. LiteOffice looks inside a file to decide how to open it, so a `.doc` saved with a `.xls` name still opens as Word. Password-protected files say so.
+- **Old Office formats:** `.doc`, `.xls` and `.ppt` open. Pitview looks inside a file to decide how to open it, so a `.doc` saved with a `.xls` name still opens as Word. Password-protected files say so.
 - **Fix:** some valid workbooks (for example those written by openpyxl) failed to open because of how ExcelJS reads drawing parts. They open now.
 - **Tests:** 39 in `npm test` (was 22), including a fuzz test that damages the three old-format samples 180 times and checks each read ends quickly with a view or a plain error.
 
@@ -101,7 +101,7 @@ Fixed from the code review:
 - **PowerPoint:** slides and thumbnails are drawn as they scroll into view instead of all at once; find still searches every slide.
 - **Windows install:** "Open with" only (see above); per-user install; SHA-256 signing digest set; licence and third-party notices shipped with the app.
 - **Window and links:** navigation and new windows blocked; middle-click on links blocked; opener limited to http, https and mailto.
-- **Smaller fixes:** `[h]`, `[m]`, `[s]` elapsed times were off by one day's worth of hours; fraction formats (`# ?/?`); fractional seconds; Windows paths compared without case; the debug `window.liteoffice` hook is left out of release builds; Word files are unzipped once.
+- **Smaller fixes:** `[h]`, `[m]`, `[s]` elapsed times were off by one day's worth of hours; fraction formats (`# ?/?`); fractional seconds; Windows paths compared without case; the debug `window.pitview` hook is left out of release builds; Word files are unzipped once.
 - **Gaps closed for v1:** frozen rows and columns, range selection and copy, sheet tab colours, password-protected and old-binary files explained, "Reopen last files", printing a sheet as a table.
 - **Logo:** redrawn as a clearer pitbull: blockier head with the jaw wider than the skull, side rose ears, smaller almond eyes, thinner glasses, broad muzzle with a wide grin, thick neck and white chest.
 
@@ -109,7 +109,7 @@ Not fixed, and why:
 
 - **Code signing.** It needs a certificate bought in your name (an OV or EV code-signing certificate, or Azure Trusted Signing). Until then Windows SmartScreen warns on first run. To sign: set `bundle.windows.certificateThumbprint` (or a `signCommand`) in `src-tauri/tauri.conf.json`; the SHA-256 digest is already set.
 - **Charts, conditional formatting, SmartArt and recalculating formulas.** Each is a large feature; they stay out of v1.
-- **Opening `.doc`, `.xls`, `.ppt` and password-protected files.** These needed a different parser (done in 0.3.0) or the password. LiteOffice says plainly when a file has a password.
+- **Opening `.doc`, `.xls`, `.ppt` and password-protected files.** These needed a different parser (done in 0.3.0) or the password. Pitview says plainly when a file has a password.
 - **The 100 MB cap**, where the review suggested about 50 MB: real workbooks with pictures pass 50 MB, and the zip checks above guard against the expensive cases.
 - **The zip check trusts the sizes the zip declares.** A file that lies about its sizes is still stopped by the other limits (row, cell, merge and column caps), but not before unzipping starts.
 
@@ -135,7 +135,7 @@ The licence is MIT, a default chosen for you; change `LICENSE`, `package.json` a
 ## Project layout
 
 ```
-office-viewer/
+pitview/
 ├── index.html            App shell (top bar, tabs, toolbar, home screen, status bar)
 ├── src/
 │   ├── main.js           Tabs, toolbar, find, zoom, keyboard, drag and drop

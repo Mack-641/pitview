@@ -1,4 +1,4 @@
-//! LiteOffice desktop shell.
+//! Pitview desktop shell.
 //!
 //! The web front end does all the rendering. Rust only:
 //! - reads a file the user chose (whitelisted extensions, size cap), off the main thread,
@@ -14,7 +14,7 @@ use tauri::webview::{NewWindowResponse, Url};
 use tauri::{Emitter, Manager, WebviewWindowBuilder};
 
 const ALLOWED_EXT: &[&str] = &["docx", "docm", "doc", "xlsx", "xlsm", "xls", "csv", "pptx", "pptm", "ppt"];
-/// Largest file LiteOffice opens. The front end checks the same limit for dropped files.
+/// Largest file Pitview opens. The front end checks the same limit for dropped files.
 const MAX_BYTES: u64 = 100 * 1024 * 1024;
 
 /// Paths the app was launched with, taken once by the front end.
@@ -52,7 +52,7 @@ fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
         return Err("That isn't a file.".into());
     }
     if meta.len() > MAX_BYTES {
-        return Err("The file is larger than 100 MB, the most LiteOffice opens.".into());
+        return Err("The file is larger than 100 MB, the most Pitview opens.".into());
     }
     // Read at most one byte past the limit, in case the file grows while we read it.
     let mut bytes = Vec::with_capacity(meta.len() as usize);
@@ -60,7 +60,7 @@ fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
         .read_to_end(&mut bytes)
         .map_err(|e| format!("Can't read the file: {e}"))?;
     if bytes.len() as u64 > MAX_BYTES {
-        return Err("The file is larger than 100 MB, the most LiteOffice opens.".into());
+        return Err("The file is larger than 100 MB, the most Pitview opens.".into());
     }
     Ok(bytes)
 }
@@ -129,13 +129,13 @@ pub fn run() {
                 .cloned()
                 .ok_or("missing main window config")?;
             WebviewWindowBuilder::from_config(app.handle(), &config)?
-                .on_navigation(|url| is_app_url(url))
+                .on_navigation(is_app_url)
                 .on_new_window(|_url, _features| NewWindowResponse::Deny)
                 .build()?;
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building LiteOffice");
+        .expect("error while building Pitview");
 
     app.run(|_app, _event| {
         // macOS "Open with" / double-click delivers files as an event, not argv.
@@ -187,7 +187,7 @@ mod tests {
 
     #[test]
     fn read_refuses_files_over_the_limit() {
-        let dir = std::env::temp_dir().join("liteoffice-test-big");
+        let dir = std::env::temp_dir().join("pitview-test-big");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("big.xlsx");
         let f = std::fs::File::create(&p).unwrap();
@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn read_returns_small_files() {
-        let dir = std::env::temp_dir().join("liteoffice-test-small");
+        let dir = std::env::temp_dir().join("pitview-test-small");
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("a.csv");
         std::fs::write(&p, b"a,b\n1,2\n").unwrap();

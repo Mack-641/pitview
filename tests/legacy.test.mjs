@@ -78,7 +78,7 @@ test('compound files are routed by what is inside them, not by their name', () =
   assert.deepEqual(sniffOle(sample('sample.xls')), { kind: 'excel', legacy: true });
   assert.deepEqual(sniffOle(sample('sample.ppt')), { kind: 'ppt', legacy: true });
   // A .doc renamed to .xls still opens as Word.
-  assert.equal(checkFile(sample('sample.doc').buffer.slice(0), 'excel').kind, 'word');
+  assert.equal(checkFile(new Uint8Array(sample('sample.doc')).buffer, 'excel').kind, 'word');
 });
 
 test('password-protected and unknown compound files get a plain message', () => {

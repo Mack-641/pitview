@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the LiteOffice window may do",
+  "description": "What the Pitview window may do",
   "windows": ["main"],
   "permissions": [
     "core:default",

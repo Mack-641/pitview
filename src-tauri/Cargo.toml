@@ -1,13 +1,13 @@
 [package]
-name = "liteoffice"
+name = "pitview"
 version = "0.3.0"
-description = "LiteOffice: a light, read-only viewer for Word, Excel and PowerPoint files"
+description = "Pitview: a light, read-only viewer for Word, Excel and PowerPoint files"
 license = "MIT"
 authors = ["Mack"]
 edition = "2021"
 
 [lib]
-name = "liteoffice_lib"
+name = "pitview_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -1,4 +1,4 @@
-// Small stroke icons, drawn to match LitePDF's icon toolbar style.
+// Small stroke icons, drawn to match Pitstamp's icon toolbar style.
 const P = {
   open: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v1H3z"/><path d="M3 10h18l-2 9H5z"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',

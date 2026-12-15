@@ -295,7 +295,7 @@ export function readDoc(input) {
   const dv = dvOf(main);
   if (dv.getUint16(0, true) !== 0xa5ec) throw new DocError("This file doesn't contain a Word document.", 'not-doc');
   const nFib = dv.getUint16(2, true);
-  if (nFib < 0xc0) throw new DocError('This is a Word 95 or older document, which LiteOffice does not open. Open it in Word and save it as .docx.', 'old-word');
+  if (nFib < 0xc0) throw new DocError('This is a Word 95 or older document, which Pitview does not open. Open it in Word and save it as .docx.', 'old-word');
   const flags = dv.getUint16(0x0a, true);
   if (flags & 0x0100) throw new DocError('This document is password-protected. Open it in Word, remove the password and save it again.', 'encrypted');
   const table = cfb.read(flags & 0x0200 ? '1Table' : '0Table');

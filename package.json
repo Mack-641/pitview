@@ -1,9 +1,9 @@
 {
-  "name": "liteoffice",
+  "name": "pitview",
   "private": true,
   "version": "0.3.0",
   "license": "MIT",
-  "description": "LiteOffice: a light, read-only viewer for Word, Excel and PowerPoint files",
+  "description": "Pitview: a light, read-only viewer for Word, Excel and PowerPoint files",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +16,8 @@
     "app:dev": "tauri dev",
     "app:build": "tauri build",
     "notices": "node scripts/make-notices.mjs",
-    "samples:hostile": "python3 scripts/make-hostile.py"
+    "samples:hostile": "python3 scripts/make-hostile.py",
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

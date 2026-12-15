@@ -2,7 +2,7 @@
 export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 export const EXTENSIONS = ['docx', 'docm', 'doc', 'xlsx', 'xlsm', 'xls', 'csv', 'pptx', 'pptm', 'ppt'];
-// Largest file LiteOffice opens. The Rust side enforces the same limit.
+// Largest file Pitview opens. The Rust side enforces the same limit.
 export const MAX_BYTES = 100 * 1024 * 1024;
 
 export function extOf(name) {
@@ -68,7 +68,7 @@ export function browserFile(file) {
 export async function loadFile(item) {
   if (item.data) return item;
   if (item.file) {
-    if (item.file.size > MAX_BYTES) throw new Error('This file is larger than 100 MB, the most LiteOffice opens.');
+    if (item.file.size > MAX_BYTES) throw new Error('This file is larger than 100 MB, the most Pitview opens.');
     return { name: item.name, data: await item.file.arrayBuffer() };
   }
   if (item.path) return readPath(item.path);
@@ -150,7 +150,7 @@ export async function setTitle(title) {
 }
 
 // Recent files are only kept on the desktop, where a path can be opened again.
-const RECENT_KEY = 'liteoffice.recent';
+const RECENT_KEY = 'pitview.recent';
 export function getRecent() {
   try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter((r) => r && r.path); } catch { return []; }
 }
@@ -173,7 +173,7 @@ export function samePath(a, b) {
 }
 
 // The files open when the app was last used, offered on the home screen.
-const SESSION_KEY = 'liteoffice.session';
+const SESSION_KEY = 'pitview.session';
 export function getSession() {
   if (!isTauri) return [];
   try { return JSON.parse(localStorage.getItem(SESSION_KEY) || '[]').filter((p) => typeof p === 'string').slice(0, 20); } catch { return []; }

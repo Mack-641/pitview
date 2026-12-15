@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 // The page's CSP blocks WebSockets. Vite's dev server needs one for hot reload, so it is
 // added only while serving (`npm run dev`), never in the built app.
 const devCsp = {
-  name: 'liteoffice-dev-csp',
+  name: 'pitview-dev-csp',
   apply: 'serve',
   transformIndexHtml(html) {
     return html.replace('connect-src \'self\' ipc: http://ipc.localhost', 'connect-src \'self\' ipc: http://ipc.localhost ws://localhost:5173');

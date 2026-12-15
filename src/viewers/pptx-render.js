@@ -771,7 +771,7 @@ async function renderChart(el, data, box, ctx) {
     el.classList.add('chart');
     el.innerHTML = svg;
   } else {
-    el.append(placeholderBox('Chart that LiteOffice couldn\'t read'));
+    el.append(placeholderBox('Chart that Pitview couldn\'t read'));
   }
 }
 

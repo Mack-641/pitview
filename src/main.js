@@ -19,12 +19,12 @@ const KIND_LABEL = { word: 'Word', excel: 'Excel', csv: 'CSV', ppt: 'PowerPoint'
 // ---------- Theme ----------
 function applyTheme(t) {
   document.documentElement.dataset.theme = t;
-  localStorage.setItem('liteoffice.theme', t);
+  localStorage.setItem('pitview.theme', t);
   $('#btn-theme').innerHTML = icon(t === 'dark' ? 'sun' : 'moon');
 }
 // ?theme=light|dark is for screenshots and tests.
 const urlTheme = new URLSearchParams(location.search).get('theme');
-const savedTheme = ['light', 'dark'].includes(urlTheme) ? urlTheme : localStorage.getItem('liteoffice.theme');
+const savedTheme = ['light', 'dark'].includes(urlTheme) ? urlTheme : localStorage.getItem('pitview.theme');
 applyTheme(savedTheme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 
 mountMascots();
@@ -113,7 +113,7 @@ async function openItem(item) {
   const ext = extOf(item.name || item.path || '');
   const kind = KIND_OF[ext];
   if (!kind) {
-    toast(`LiteOffice opens ${EXTENSIONS.map((e) => `.${e}`).join(', ')} files.`);
+    toast(`Pitview opens ${EXTENSIONS.map((e) => `.${e}`).join(', ')} files.`);
     return;
   }
   if (item.path) {
@@ -165,13 +165,13 @@ function friendlyError(err, kind) {
   // The old-format readers explain their own errors in plain words.
   if (/^(encrypted|old-word|old-biff|old-ppt|not-doc|not-xls|not-ppt|corrupt|empty)$/.test(err?.code || '')) return msg;
   if (/zip|central directory|signature|corrupt/i.test(msg)) {
-    return `This doesn't look like a ${KIND_LABEL[kind]} file LiteOffice can read. It may be damaged or password-protected.`;
+    return `This doesn't look like a ${KIND_LABEL[kind]} file Pitview can read. It may be damaged or password-protected.`;
   }
   if (/out of memory|allocation|Maximum call stack|Invalid array length|Invalid string length/i.test(msg)) {
-    return 'This file is too large or complex for LiteOffice to show.';
+    return 'This file is too large or complex for Pitview to show.';
   }
   if (/merge/i.test(msg)) {
-    return `This ${KIND_LABEL[kind]} file has damaged merged cells, so LiteOffice can't show it. Office may be able to repair it.`;
+    return `This ${KIND_LABEL[kind]} file has damaged merged cells, so Pitview can't show it. Office may be able to repair it.`;
   }
   return msg;
 }
@@ -205,13 +205,13 @@ function activate(id) {
   $('#toolbar').hidden = !tab || !tab.viewer;
   renderTabs();
   if (!tab) {
-    setTitle('LiteOffice');
+    setTitle('Pitview');
     $('#status-left').textContent = 'Ready';
     $('#status-right').textContent = '';
     renderRecent();
     return;
   }
-  setTitle(`${tab.title} - LiteOffice`);
+  setTitle(`${tab.title} - Pitview`);
   const v = tab.viewer;
   $('#btn-slideshow').hidden = !v?.slideshow;
   $('#btn-print').hidden = !v?.canPrint;
@@ -424,7 +424,7 @@ activate(null);
 
 // Used by the automated screenshot and smoke tests in the browser preview. Not exposed in
 // the desktop app's release build.
-if (!isTauri || import.meta.env.DEV) window.liteoffice = {
+if (!isTauri || import.meta.env.DEV) window.pitview = {
   openBuffer: (name, data) => openItem({ name, data }),
   state,
   activate,

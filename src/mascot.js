@@ -1,4 +1,4 @@
-// The LiteOffice mascot: an original drawing of a blue-grey pitbull in reading glasses,
+// The Pitview mascot: an original drawing of a blue-grey pitbull in reading glasses,
 // holding up a document. Drawn to the suite rules in the notes app's SUITE.md.
 import rawSvg from '../assets/mascot.svg?raw';
 
