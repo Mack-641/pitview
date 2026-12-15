@@ -4,7 +4,7 @@ A light viewer and editor for Word, Excel and PowerPoint files. It opens `.docx`
 
 ![Home screen](screenshots/02-home.png)
 
-Version 0.4.0. See [What changed in 0.4.0](#what-changed-in-040) for editing, [What changed in 0.3.0](#what-changed-in-030) for charts and the old Office formats, and [What changed in 0.2.0](#what-changed-in-020) for the fixes from the code review.
+Version 0.5.0. See [What changed in 0.5.0](#what-changed-in-050) for rows, columns, pictures, headers and notes, [What changed in 0.4.0](#what-changed-in-040) for editing, [What changed in 0.3.0](#what-changed-in-030) for charts and the old Office formats, and [What changed in 0.2.0](#what-changed-in-020) for the fixes from the code review.
 
 ## What it does
 
@@ -78,15 +78,22 @@ Security: a strict content security policy (no remote scripts, frames or network
 
 `npm audit` reports issues in some of ExcelJS's Node-only dependencies (archiver, unzipper and others). Those packages are not in the browser build Pitview uses, so they aren't part of the app.
 
+## What changed in 0.5.0
+
+- **Excel:** insert and delete rows and columns (toolbar, right-click, or `Ctrl` with `+` and `-` on whole rows or columns). Formulas, names, charts, merged cells, colour rules, drop-down lists, tables, filters, links and comments on every sheet move with them.
+- **Word:** pictures (toolbar or paste, resized by their corners), headers and footers, shown above and below the pages, and page numbers.
+- **PowerPoint:** pictures, and speaker notes under each slide. Copying a slide now copies its notes.
+- **Fixes:** redo in Word puts typing and table changes back in the right order, and a new part in a file never takes a name that differs from another only in capitals, which Office calls corrupted.
+
 ## What changed in 0.4.0
 
 Pitview can now edit the newer Office formats and CSV. The old formats (`.doc`, `.xls`, `.ppt`) stay view-only.
 
 - **How saving works:** Pitview changes only the parts of the file you edited and copies everything else across as it was, so features it doesn't understand survive. It writes to a temporary file first, then swaps it in. It won't overwrite a file another program changed since your last save.
-- **Word:** text, font, size, colour, bold/italic/underline/strikethrough, styles, alignment, bullets and numbering, and table rows. Not editable: headers and footers, footnotes, text inside drawn shapes, pictures. Protected documents are refused.
-- **Excel:** values, formulas, fonts, fills, alignment and number formats, with copy, paste and undo. Formulas are worked out as you type; one that uses a function Pitview doesn't know keeps its last result until the file is opened in Excel. Not possible: inserting or deleting rows, columns or sheets, and changing array formulas or protected sheets.
-- **CSV:** cells and rows. Rows you don't touch are written back exactly as they were.
-- **PowerPoint:** text, text boxes, fills, moving, resizing and deleting objects, and adding, copying, moving and deleting slides. Not editable: speaker notes, charts, SmartArt and master slides; new pictures can't be added.
+- **Word:** text, font, size, colour, bold/italic/underline/strikethrough, styles, alignment, bullets and numbering, table rows, pictures, headers, footers and page numbers. Not editable: footnotes, text inside drawn shapes, table columns, and how text wraps around a picture. Protected documents are refused.
+- **Excel:** values, formulas, fonts, fills, alignment and number formats, with copy, paste and undo. Formulas are worked out as you type; one that uses a function Pitview doesn't know keeps its last result until the file is opened in Excel. Rows and columns can be inserted and deleted, unless that would break something Pitview can't rewrite (an array formula, a pivot table, an active filter, a protected sheet); it then says why. Not possible: adding or deleting sheets, adding pictures or charts, and changing array formulas or protected sheets.
+- **CSV:** cells, rows and columns. Rows you don't touch are written back exactly as they were.
+- **PowerPoint:** text, text boxes, fills, moving, resizing and deleting objects, and adding, copying, moving and deleting slides, pictures and speaker notes. Not editable: charts, SmartArt, master slides, animations.
 - **Also fixed:** workbooks with threaded comments, with prefixed tags (`<x:workbook>`) or with tables linked by full path now open.
 
 ## What changed in 0.3.0
@@ -142,7 +149,7 @@ The licence is MIT, a default chosen for you; change `LICENSE`, `package.json` a
 - Hostile files in `samples/hostile/` (1 GB zip bomb packed to 1 MB, whole-sheet merge, 50,000 merges, 1,000 columns, 200,000-row sheet and CSV, old binary, plain text renamed): each opens with a message or a trimmed view and none freezes the app. The 200,000-row sheet opens in about 3.5 seconds and scrolls in one frame; the 200,000-row CSV opens in about 0.1 seconds.
 - The release desktop build (0.3.0) was compiled on Linux and opened `.doc`, `.xls` and `.ppt` samples from the command line, as "Open with" does.
 - Screenshots in `screenshots/` come from that build and from the same front end in WebKitGTK (the engine Tauri uses on Linux, close to macOS).
-- Not yet tested: Windows (WebView2) and macOS builds and installers, the Windows "Open with" hook, printing on paper, and real-world files beyond the samples.
+- Not yet tested: macOS builds, and printing on paper.
 
 ## Project layout
 

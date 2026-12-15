@@ -1,7 +1,7 @@
 {
   "name": "pitview",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "MIT",
   "description": "Pitview: a light viewer and editor for Word, Excel and PowerPoint files",
   "type": "module",

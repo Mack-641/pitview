@@ -102,3 +102,4 @@ body.busy { cursor: progress; }
 .shape-frame [data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
 
 @media print { #editbar, .tab-dot { display: none !important; } }
+.grid-scroll:focus-visible { outline: none; } /* the selected cell already shows where you are */
