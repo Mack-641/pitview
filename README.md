@@ -16,6 +16,17 @@ Version 0.5.0. See [What changed in 0.5.0](#what-changed-in-050) for rows, colum
 - **Editing:** press Edit (Ctrl+E) to change `.docx`, `.docm`, `.xlsx`, `.xlsm`, `.csv`, `.pptx` and `.pptm` files. The first save offers a copy named "(edited)", so the original stays as it was unless you pick it.
 - **Offline:** nothing is uploaded, and macros in `.docm`/`.xlsm`/`.pptm` files never run.
 
+## Install
+
+**Windows 10/11:** download the setup file from the
+[latest release](https://github.com/Mack-641/pitview/releases/latest) and run it.
+It installs for your user only (no administrator rights) and adds Pitview to
+the "Open with" list without changing your default apps.
+Builds are not code-signed, so Windows SmartScreen warns on first run: choose
+*More info > Run anyway*.
+
+**macOS and Linux:** build from source, below.
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) 20+ and, for the desktop app, [Rust](https://rustup.rs) plus the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS (on Windows that's the MSVC build tools and WebView2, which Windows 10/11 already has).
