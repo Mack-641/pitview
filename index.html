@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data: blob:; script-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'" />
+  <link rel="icon" href="/favicon.svg" />
+  <title>LiteOffice</title>
+</head>
+<body>
+  <div id="splash" aria-hidden="true">
+    <div class="splash-dog" data-mascot></div>
+    <div class="splash-name">Lite<span>Office</span></div>
+  </div>
+
+  <header id="topbar">
+    <div class="brand" title="LiteOffice"><span class="brand-dog" data-mascot-head></span><span class="brand-name">Lite<b>Office</b></span></div>
+    <div id="tabs" role="tablist" aria-label="Open files"></div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="btn-open" title="Open file (Ctrl+O)" data-icon="open"></button>
+    <button class="icon-btn" id="btn-theme" title="Light or dark theme" data-icon="moon"></button>
+  </header>
+
+  <nav id="toolbar" hidden>
+    <div class="group">
+      <button class="icon-btn" id="btn-zoom-out" title="Zoom out (Ctrl+-)" data-icon="minus"></button>
+      <button class="text-btn" id="zoom-label" title="Reset zoom (Ctrl+0)">100%</button>
+      <button class="icon-btn" id="btn-zoom-in" title="Zoom in (Ctrl+=)" data-icon="plus"></button>
+      <button class="icon-btn" id="btn-fit" title="Fit width" data-icon="fit"></button>
+    </div>
+    <div class="group find-group">
+      <span class="find-box">
+        <span data-icon="search" class="find-icon"></span>
+        <input id="find-input" type="search" placeholder="Find (Ctrl+F)" spellcheck="false" autocomplete="off" />
+        <span id="find-count"></span>
+      </span>
+      <button class="icon-btn" id="btn-find-prev" title="Previous match (Shift+Enter)" data-icon="up"></button>
+      <button class="icon-btn" id="btn-find-next" title="Next match (Enter)" data-icon="down"></button>
+    </div>
+    <div class="spacer"></div>
+    <div class="group">
+      <button class="icon-btn" id="btn-slideshow" title="Slideshow (F5)" data-icon="play" hidden></button>
+      <button class="icon-btn" id="btn-print" title="Print (Ctrl+P)" data-icon="print"></button>
+      <button class="icon-btn" id="btn-info" title="File info" data-icon="info"></button>
+    </div>
+  </nav>
+
+  <main id="stage">
+    <section id="home" class="home">
+      <div class="home-card">
+        <div class="home-dog" data-mascot></div>
+        <h1>Nothing open yet</h1>
+        <p>Open a Word, Excel or PowerPoint file, or drop one anywhere in this window.</p>
+        <div class="home-actions">
+          <button class="primary-btn" id="home-open"><span data-icon="open"></span>Open a file</button>
+          <button class="secondary-btn" id="home-session" hidden><span data-icon="open"></span><span>Reopen last files</span></button>
+        </div>
+        <p class="formats">.docx &middot; .doc &middot; .xlsx &middot; .xls &middot; .csv &middot; .pptx &middot; .ppt</p>
+        <div id="recent" hidden>
+          <h2>Recent</h2>
+          <ul id="recent-list"></ul>
+        </div>
+      </div>
+    </section>
+    <div id="views"></div>
+  </main>
+
+  <footer id="statusbar"><span id="status-left">Ready</span><span id="status-right"></span></footer>
+
+  <div id="drop-overlay" hidden><div><div class="drop-dog" data-mascot-head></div><p>Drop to open</p></div></div>
+  <div id="info-pop" class="popover" hidden></div>
+  <div id="toast" role="status" hidden></div>
+  <input id="file-input" type="file" accept=".docx,.docm,.doc,.xlsx,.xlsm,.xls,.csv,.pptx,.pptm,.ppt" multiple hidden />
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

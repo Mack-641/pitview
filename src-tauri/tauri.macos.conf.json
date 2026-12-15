@@ -1,0 +1,83 @@
+{
+  "bundle": {
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "docx",
+          "docm"
+        ],
+        "name": "Word document",
+        "description": "Word document",
+        "role": "Viewer",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "xlsx",
+          "xlsm"
+        ],
+        "name": "Excel workbook",
+        "description": "Excel workbook",
+        "role": "Viewer",
+        "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "csv"
+        ],
+        "name": "CSV file",
+        "description": "Comma-separated values",
+        "role": "Viewer",
+        "mimeType": "text/csv",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "pptx",
+          "pptm"
+        ],
+        "name": "PowerPoint presentation",
+        "description": "PowerPoint presentation",
+        "role": "Viewer",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "doc"
+        ],
+        "name": "Word 97-2003 document",
+        "description": "Word 97-2003 document",
+        "role": "Viewer",
+        "mimeType": "application/msword",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "xls"
+        ],
+        "name": "Excel 97-2003 workbook",
+        "description": "Excel 97-2003 workbook",
+        "role": "Viewer",
+        "mimeType": "application/vnd.ms-excel",
+        "rank": "Alternate"
+      },
+      {
+        "ext": [
+          "ppt"
+        ],
+        "name": "PowerPoint 97-2003 presentation",
+        "description": "PowerPoint 97-2003 presentation",
+        "role": "Viewer",
+        "mimeType": "application/vnd.ms-powerpoint",
+        "rank": "Alternate"
+      }
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "bundle": {
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "fileAssociations": [
+      {
+        "ext": [
+          "docx",
+          "docm"
+        ],
+        "name": "Word document",
+        "description": "Word document",
+        "role": "Viewer",
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      },
+      {
+        "ext": [
+          "xlsx",
+          "xlsm"
+        ],
+        "name": "Excel workbook",
+        "description": "Excel workbook",
+        "role": "Viewer",
+        "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      },
+      {
+        "ext": [
+          "csv"
+        ],
+        "name": "CSV file",
+        "description": "Comma-separated values",
+        "role": "Viewer",
+        "mimeType": "text/csv"
+      },
+      {
+        "ext": [
+          "pptx",
+          "pptm"
+        ],
+        "name": "PowerPoint presentation",
+        "description": "PowerPoint presentation",
+        "role": "Viewer",
+        "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+      },
+      {
+        "ext": [
+          "doc"
+        ],
+        "name": "Word 97-2003 document",
+        "description": "Word 97-2003 document",
+        "role": "Viewer",
+        "mimeType": "application/msword"
+      },
+      {
+        "ext": [
+          "xls"
+        ],
+        "name": "Excel 97-2003 workbook",
+        "description": "Excel 97-2003 workbook",
+        "role": "Viewer",
+        "mimeType": "application/vnd.ms-excel"
+      },
+      {
+        "ext": [
+          "ppt"
+        ],
+        "name": "PowerPoint 97-2003 presentation",
+        "description": "PowerPoint 97-2003 presentation",
+        "role": "Viewer",
+        "mimeType": "application/vnd.ms-powerpoint"
+      }
+    ]
+  }
+}

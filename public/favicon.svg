@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <rect x="24" y="24" width="976" height="976" rx="216" fill="#FBF0E0" stroke="#46607A" stroke-width="28"/>
+  <svg x="92" y="92" width="840" height="840" viewBox="66 84 380 380">
+  <defs>
+    <linearGradient id="muzzle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D3DAE1"/>
+      <stop offset="1" stop-color="#A3AFBB"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#2E2622" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <!-- thick neck and shoulders -->
+    <path d="M150 330 C138 392 120 450 96 512 L416 512 C392 450 374 392 362 330 Z" fill="#6F7B88"/>
+    <!-- rose ears, folded back and pointing out to the sides -->
+    <path d="M182 126 C152 108 108 110 80 136 C96 148 114 168 124 192 C136 176 154 164 172 166 Z" fill="#6F7B88"/>
+    <path d="M330 126 C360 108 404 110 432 136 C416 148 398 168 388 192 C376 176 358 164 340 166 Z" fill="#6F7B88"/>
+    <!-- head: blocky skull, big cheeks, jaw wider than the skull -->
+    <path d="M256 112 C312 112 350 114 368 134 C384 152 388 186 396 214 C424 236 442 282 432 324 C422 366 374 398 256 402 C138 398 90 366 80 324 C70 282 88 236 116 214 C124 186 128 152 144 134 C162 114 200 112 256 112 Z" fill="#7F8B98"/>
+  </g>
+  <!-- inner details: no outline -->
+  <path d="M168 138 C148 128 118 128 100 140 C112 150 122 162 128 174 C138 162 152 152 168 150 Z" fill="#4E5864"/>
+  <path d="M344 138 C364 128 394 128 412 140 C400 150 390 162 384 174 C374 162 360 152 344 150 Z" fill="#4E5864"/>
+  <!-- white chest patch -->
+  <path d="M206 398 C222 406 290 406 306 398 C316 436 318 476 312 512 L200 512 C194 476 196 436 206 398 Z" fill="#F7F4EF"/>
+  <!-- cheek shading and highlights -->
+  <path d="M96 300 C98 344 130 374 190 386 C140 362 114 330 112 290 Z" fill="#6B7784"/>
+  <path d="M416 300 C414 344 382 374 322 386 C372 362 398 330 400 290 Z" fill="#6B7784"/>
+  <!-- forehead wrinkles and narrow blaze -->
+  <path d="M256 120 C262 120 264 150 265 180 C266 196 268 210 272 222 L240 222 C244 210 246 196 247 180 C248 150 250 120 256 120 Z" fill="#F7F4EF"/>
+  <g fill="none" stroke="#6B7784" stroke-width="6" stroke-linecap="round">
+    <path d="M214 160 C222 152 232 150 238 152"/>
+    <path d="M298 160 C290 152 280 150 274 152"/>
+  </g>
+  <!-- broad, short muzzle with a lighter patch (the one gradient) -->
+  <path d="M256 236 C314 236 346 254 352 292 C358 338 326 378 256 380 C186 378 154 338 160 292 C166 254 198 236 256 236 Z" fill="url(#muzzle)"/>
+  <!-- small, wide-set almond eyes -->
+  <path d="M168 214 C178 198 210 196 224 212 C212 228 184 230 168 214 Z" fill="#2E2622"/>
+  <path d="M344 214 C334 198 302 196 288 212 C300 228 328 230 344 214 Z" fill="#2E2622"/>
+  <circle cx="197" cy="213" r="8" fill="#B5753C"/>
+  <circle cx="315" cy="213" r="8" fill="#B5753C"/>
+  <circle cx="197" cy="213" r="4.5" fill="#1F2328"/>
+  <circle cx="315" cy="213" r="4.5" fill="#1F2328"/>
+  <circle cx="194" cy="210" r="2.4" fill="#fff"/>
+  <circle cx="312" cy="210" r="2.4" fill="#fff"/>
+  <!-- brows -->
+  <path d="M170 192 C184 182 204 182 218 188" fill="none" stroke="#5B6672" stroke-width="7" stroke-linecap="round"/>
+  <path d="M342 192 C328 182 308 182 294 188" fill="none" stroke="#5B6672" stroke-width="7" stroke-linecap="round"/>
+  <!-- prop: thin reading glasses -->
+  <g fill="none" stroke="#2E2622" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="160" y="190" width="74" height="46" rx="16" fill="#fff" fill-opacity=".14"/>
+    <rect x="278" y="190" width="74" height="46" rx="16" fill="#fff" fill-opacity=".14"/>
+    <path d="M234 204 C244 196 268 196 278 204"/>
+    <path d="M160 204 L130 196"/>
+    <path d="M352 204 L382 196"/>
+  </g>
+  <!-- wide nose -->
+  <path d="M220 268 C220 250 292 250 292 268 C292 290 272 300 256 300 C240 300 220 290 220 268 Z" fill="#1F2328"/>
+  <ellipse cx="236" cy="262" rx="12" ry="5" fill="#fff" opacity=".3"/>
+  <!-- wide grin with tongue -->
+  <path d="M174 318 C204 350 308 350 338 318 C330 362 296 382 256 382 C216 382 182 362 174 318 Z" fill="#2B2F35"/>
+  <path d="M224 352 C236 340 276 340 288 352 C292 376 276 392 256 392 C236 392 220 376 224 352 Z" fill="#E2787A"/>
+  <path d="M256 352 L256 376" stroke="#C25C60" stroke-width="3" stroke-linecap="round"/>
+  <g fill="none" stroke="#1F2328" stroke-width="6" stroke-linecap="round">
+    <path d="M256 304 L256 330"/>
+    <path d="M174 318 C204 350 308 350 338 318"/>
+    <path d="M166 308 L176 322"/>
+    <path d="M346 308 L336 322"/>
+  </g>
+  <!-- prop: the document he is reading (Word, Excel, PowerPoint lines) -->
+  
+</svg>
+</svg>
