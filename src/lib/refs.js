@@ -40,7 +40,7 @@ export function mapRefs(text, fn) {
     ref.sheet = sheetOf(q);
     const to = fn(ref);
     if (!to) return m;
-    if (to === '#REF!') return to;
+    if (to === '#REF!') return (q || '') + to;
     const [p1, p2, p3, p4] = ref.abs;
     const C = (p, n) => p + colName(n);
     const R = (p, n) => p + (n + 1);

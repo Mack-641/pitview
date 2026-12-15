@@ -47,6 +47,7 @@ export function parseFormula(src) {
   const ref = (sheet) => {
     const t = toks[i++];
     if (t?.t === 'cols') return { k: 'range', sheet, r1: 0, r2: 1048575, c1: t.c1, c2: t.c2 };
+    if (t?.t === 'err') return { k: 'lit', v: ERR(t.v) }; // Sheet1!#REF!
     if (t?.t !== 'ref') throw new FormulaSyntax('reference');
     if (peek(':')) {
       const b = toks[i + 1];

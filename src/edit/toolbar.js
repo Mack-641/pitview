@@ -24,10 +24,11 @@ const GROUPS = {
   align3: aligns,
   list: () => btn('bullet', 'Bullets', 'bullets') + btn('number', 'Numbering', 'numbers') + btn('outdent', 'Less indent (Shift+Tab)', 'outdent') + btn('indent', 'More indent (Tab)', 'indent'),
   row: () => btn('rowAdd', 'Add a table row below', 'rowAdd') + btn('rowDelete', 'Delete this table row', 'rowDelete'),
+  insert: () => btn('picture', 'Add a picture', 'picture') + btn('pageNumber', 'Add the page number', 'pageNumber'),
   rowsCols: () => btn('rowsAbove', 'Insert rows above', 'rowAbove') + btn('rowsBelow', 'Insert rows below', 'rowAdd') + btn('rowsDelete', 'Delete the selected rows', 'rowDelete') + btn('colsLeft', 'Insert columns to the left', 'colLeft') + btn('colsRight', 'Insert columns to the right', 'colAdd') + btn('colsDelete', 'Delete the selected columns', 'colDelete'),
   numFmt: () => `<select data-cmd="numFmt" title="Number format" class="wide">${FORMATS.map(([v, n]) => `<option value="${v.replace(/"/g, '&quot;')}">${n}</option>`).join('')}</select>`,
   slides: () => btn('slideAdd', 'New slide', 'slideAdd') + btn('slideCopy', 'Duplicate slide', 'copy') + btn('slideUp', 'Move slide up', 'up') + btn('slideDown', 'Move slide down', 'down') + btn('slideDelete', 'Delete slide', 'trash'),
-  object: () => btn('textBox', 'Add a text box', 'textBox') + btn('objectDelete', 'Delete the selected object (Delete)', 'close'),
+  object: () => btn('textBox', 'Add a text box', 'textBox') + btn('picture', 'Add a picture', 'picture') + btn('objectDelete', 'Delete the selected object (Delete)', 'close'),
 };
 
 export function createEditBar(host, run) {

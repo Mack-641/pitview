@@ -72,6 +72,10 @@ test('formulas give Excel\'s answers', () => {
   assert.throws(() => calc('INDIRECT("A1")'), Unsupported);
 });
 
+test('a reference that was deleted on another sheet reads as #REF!', () => {
+  assert.equal(evaluate(parseFormula("SUM('My Data'!#REF!)"), { sheet: 0, r: 0, c: 0, bounds: () => ({ rows: 1 }), get: () => 1 }).code, '#REF!');
+});
+
 test('formulas Pitview cannot check are refused, never written broken', () => {
   for (const f of ['=SUM(A1', '=1+', '=SUM(A1))', '=Nope!A1', '=IF()']) assert.throws(() => formulaForFile(f, { sheets: ['Sheet1'], names: [] }), undefined, f);
   assert.equal(formulaForFile('=SUM(A1;B1)', { sheets: [], names: [] }).text, 'SUM(A1,B1)');

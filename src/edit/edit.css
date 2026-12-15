@@ -28,7 +28,7 @@ body.busy { cursor: progress; }
 
 /* Word */
 .word-view.editing [data-host] { outline: none; white-space: pre-wrap; }
-.word-view.editing section > header, .word-view.editing section > footer, .word-view.editing section > ol { opacity: .55; user-select: none; }
+.word-view.editing section > ol { opacity: .55; user-select: none; }
 .word-view.editing td { outline: 1px dotted #b9b9b9; outline-offset: -1px; }
 .word-view.editing .pv-break { display: block; margin: 8px 0; border-top: 1px dashed #8a8a8a; color: #6b6b6b; font: 11px var(--font); text-align: center; user-select: none; }
 .word-view .pv-title { font-size: 28pt; font-weight: 700; margin-bottom: 6pt; }
@@ -46,6 +46,21 @@ body.busy { cursor: progress; }
 .word-view [data-ilvl="2"].pv-li-bullet { list-style-type: square; }
 .word-view [data-ilvl="2"].pv-li-number { list-style-type: lower-roman; }
 
+.word-view.editing .word-zoom { position: relative; }
+.word-view.editing .doc-pages { display: contents; }
+.word-view.editing .doc-pages > section, .hf-card > section { background: #fff; box-shadow: var(--page-shadow); margin: 0; }
+.hf-card { position: relative; }
+.hf-card > section { min-height: 0 !important; padding-top: 10px !important; padding-bottom: 10px !important; outline: 1px dashed #9aa7b3; }
+.hf-label { margin-bottom: 4px; color: var(--text-2); font: 600 11px var(--font); }
+.hf-card article { min-height: 20px; cursor: text; }
+.hf-card article.empty::before { content: attr(data-hint); position: absolute; color: #7b8792; pointer-events: none; }
+.hf-card article.empty:focus::before { content: none; }
+.word-view.editing .pv-field { background: #e4eaf0; border-radius: 2px; cursor: default; }
+.word-view.editing [data-host] img { cursor: pointer; }
+.word-view.editing [data-host] img::selection { background: transparent; }
+.pic-frame { pointer-events: none; }
+.pic-frame::before { display: none; }
+
 /* Excel */
 .excel-view.editing .grid-zoom { user-select: none; cursor: cell; }
 .excel-view.editing textarea.cell-val { resize: none; height: 26px; font: inherit; color: var(--text); background: var(--bg); overflow: auto; user-select: text; }
@@ -60,6 +75,9 @@ body.busy { cursor: progress; }
 
 /* PowerPoint */
 .ppt-view.editing .slide-wrap { overflow: visible; }
+.notes-box { display: block; max-width: 100%; }
+.notes-box span { display: block; margin-bottom: 4px; color: var(--text-2); font: 600 11px var(--font); }
+.notes-box textarea { display: block; width: 100%; height: 78px; resize: vertical; padding: 8px 12px; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font: 13px/1.45 var(--font); }
 .ppt-view.editing .ppt-main:focus { outline: none; }
 .ppt-view.editing .slide [data-tx] { outline: none; white-space: pre-wrap; min-height: 1em; }
 .ppt-view.editing .slide [data-tx] p { cursor: text; }

@@ -1,7 +1,7 @@
 // Writes text edited on a slide back into that slide's XML, and the changes to a deck's
 // list of slides. Only the paragraphs that were edited are touched.
 import {
-  kids, kid, attrOf, make, putOrdered, cleanText, parseXml, serializeXml, readPart, resolveTarget, relsPath,
+  kids, kid, attrOf, make, putOrdered, cleanText, parseXml, serializeXml, readPart, resolveTarget, relsPath, freeName, relative,
 } from './xml.js';
 import { readPieces, fmtAt } from './richtext.js';
 
@@ -217,14 +217,7 @@ export function removeShape(root, node) {
 }
 
 // ---------- The list of slides ----------
-const PRES = 'ppt/presentation.xml';
-const freeName = (zip, path) => {
-  const m = /^(.*?)(\d*)(\.[^./]+)$/.exec(path);
-  let n = 1;
-  while (zip.file(`${m[1]}${n}${m[3]}`)) n++;
-  return `${m[1]}${n}${m[3]}`;
-};
-
+export const PRES = 'ppt/presentation.xml';
 async function contentTypes(zip, fn) {
   const doc = await readPart(zip, '[Content_Types].xml');
   fn(doc.documentElement);
@@ -232,18 +225,11 @@ async function contentTypes(zip, fn) {
 }
 const typeOf = (root, path) => kids(root, 'Override').find((o) => o.getAttribute('PartName') === `/${path}`);
 
-const relative = (from, to) => {
-  const a = from.split('/').slice(0, -1);
-  const b = to.split('/');
-  while (a.length && b.length > 1 && a[0] === b[0]) { a.shift(); b.shift(); }
-  return `${'../'.repeat(a.length)}${b.join('/')}`;
-};
-
 // Copies a part and the parts only it uses (charts and their data). Pictures, media,
 // layouts and links are shared; notes and comments are left behind.
 const SHARED = /\/(image|media|video|audio|slideLayout|slideMaster|theme|themeOverride|hyperlink|slide|font|tags)$/;
 const LEFT = /\/(notesSlide|comments|commentAuthors)$/;
-async function copyPart(zip, path, types, seen = new Map()) {
+export async function copyPart(zip, path, types, seen = new Map()) {
   if (seen.has(path)) return seen.get(path);
   const to = freeName(zip, path);
   seen.set(path, to);
@@ -288,16 +274,18 @@ const relId = (s) => { for (const a of Array.from(s.attributes)) if (a.localName
 const slideTarget = (rels, s) => { const r = kids(rels.documentElement).find((x) => x.getAttribute('Id') === relId(s)); return r && resolveTarget(PRES, r.getAttribute('Target')); };
 const sectionIds = (pres) => Array.from(pres.getElementsByTagNameNS('*', 'sectionLst')).flatMap((l) => Array.from(l.getElementsByTagNameNS('*', 'sldId')));
 
+export const copyTypes = (zip, types) => contentTypes(zip, (root) => {
+  for (const [from, next] of types) {
+    const t = typeOf(root, from);
+    if (t && !typeOf(root, next)) root.append(make(root, 'Override', { PartName: `/${next}`, ContentType: t.getAttribute('ContentType') }));
+  }
+});
+
 // Each returns the new slide's path. Slide XML must be up to date in the zip first.
 export async function duplicateSlide(zip, path) {
   const types = [];
   const to = await copyPart(zip, path, types);
-  await contentTypes(zip, (root) => {
-    for (const [from, next] of types) {
-      const t = typeOf(root, from);
-      if (t && !typeOf(root, next)) root.append(make(root, 'Override', { PartName: `/${next}`, ContentType: t.getAttribute('ContentType') }));
-    }
-  });
+  await copyTypes(zip, types);
   await listSlide(zip, to, path);
   return to;
 }

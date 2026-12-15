@@ -183,7 +183,12 @@ export async function restructure(zip, name, ops) {
       touched.add(t.path);
     }
     moveCells(root, data, op);
+    const filtered = kid(root, 'autoFilter');
     moveSheetParts(root, op, formula, name);
+    if (filtered && !kid(root, 'autoFilter')) {
+      const at = String(order.indexOf(name));
+      for (const d of all(book.doc, 'definedName')) if (d.getAttribute('name') === '_xlnm._FilterDatabase' && d.getAttribute('localSheetId') === at) d.remove();
+    }
     for (const f of all(data, 'f')) {
       if (formula(f, op, name)) changed.add(f);
       for (const a of ['ref', 'r1', 'r2']) {
@@ -443,7 +448,15 @@ function moveRule(el, op, formula, name) {
   const spot = kid(el, 'sqref');
   const was = (spot ? spot.textContent : el.getAttribute('sqref') || '').trim();
   const areas = was.split(/\s+/).map(readArea).filter(Boolean);
-  const now = moveList(was, op);
+  // Rows and columns added just after a coloured area take its colouring too, like the rest
+  // of their formatting.
+  const grow = !op.del && el.localName === 'conditionalFormatting';
+  const now = was.split(/\s+/).map((x) => {
+    const g = readArea(x);
+    if (!grow || !g) return moveRef(x, op);
+    if (op.axis === 'row' ? g.r2 === op.at - 1 : g.c2 === op.at - 1) return writeArea(op.axis === 'row' ? { ...g, r2: g.r2 + op.n } : { ...g, c2: g.c2 + op.n });
+    return moveRef(x, op);
+  }).filter(Boolean).join(' ');
   if (!now) { el.remove(); return; }
   if (spot) spot.textContent = now; else el.setAttribute('sqref', now);
   let shift = null;
@@ -557,8 +570,13 @@ function moveAnchors(root, op) {
     hit = true;
     start.textContent = String(a2);
     if (end) end.textContent = String(b2);
-    if (rigid) continue;
-    if (lost(a) && kid(from, offTag)) kid(from, offTag).textContent = '0';
+    const shift = lost(a) ? +(kid(from, offTag)?.textContent || 0) : 0;
+    if (shift) kid(from, offTag).textContent = '0';
+    if (rigid) {
+      const o = kid(toEl, offTag);
+      if (o && shift) o.textContent = String(Math.max(0, +o.textContent - shift));
+      continue;
+    }
     if (lost(b) && kid(toEl, offTag)) kid(toEl, offTag).textContent = '0';
   }
   return hit;

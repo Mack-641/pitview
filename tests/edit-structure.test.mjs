@@ -41,7 +41,7 @@ test('only references to the changed sheet move', () => {
   assert.equal(f("'my data'!$B$2:$B$9"), "'my data'!$B$3:$B$10");
   assert.equal(f("'Rex''s'!A1", "Rex's"), "'Rex''s'!A2");
   assert.equal(f('[1]Data!A1', 'Data'), '[1]Data!A1');
-  assert.equal(moveRefs("'My Data'!A1", del('row', 0), 'My Data', null), '#REF!');
+  assert.equal(moveRefs("'My Data'!A1", del('row', 0), 'My Data', null), "'My Data'!#REF!");
 });
 
 // ---------- Whole files ----------
@@ -92,7 +92,7 @@ test('columns move widths, merges, filters, rules, lists, links and breaks', asy
     head: '<dimension ref="A1:C2"/><cols><col min="1" max="1" width="20"/><col min="2" max="3" width="9"/></cols>',
     rows: '<row r="1" spans="1:3"><c r="A1" s="2"><v>1</v></c><c r="B1"><v>2</v></c><c r="C1"><v>3</v></c></row>',
     tail: '<autoFilter ref="A1:C9"/><mergeCells count="2"><mergeCell ref="A3:C3"/><mergeCell ref="B4:B5"/></mergeCells>'
-      + '<conditionalFormatting sqref="B1:B9 C1"><cfRule type="expression"><formula>B1&gt;$C1</formula></cfRule></conditionalFormatting>'
+      + '<conditionalFormatting sqref="B1:B9 C1 A5"><cfRule type="expression"><formula>B1&gt;$C1</formula></cfRule></conditionalFormatting>'
       + '<dataValidations count="1"><dataValidation type="list" sqref="C2"><formula1>$B$1:$B$3</formula1></dataValidation></dataValidations>'
       + '<hyperlinks><hyperlink ref="C1" location="A1"/></hyperlinks><colBreaks count="1" manualBreakCount="1"><brk id="2" man="1"/></colBreaks>' + x14,
   });
@@ -100,12 +100,13 @@ test('columns move widths, merges, filters, rules, lists, links and breaks', asy
   await restructure(zip, 'Data', [ins('col', 1)]);
   let xml = await read(zip);
   for (const want of ['<dimension ref="A1:D1"/>', '<col min="1" max="2" width="20"/><col min="3" max="4" width="9"/>', '<row r="1"><c r="A1" s="2"><v>1</v></c><c r="B1" s="2"/><c r="C1"><v>2</v></c><c r="D1"><v>3</v></c></row>',
-    'autoFilter ref="A1:D9"', 'ref="A3:D3"', 'ref="C4:C5"', 'sqref="C1:C9 D1"', 'C1&gt;$D1', 'sqref="D2"', '<formula1>$C$1:$C$3</formula1>', 'hyperlink ref="D1" location="A1"', 'brk id="3"',
+    'autoFilter ref="A1:D9"', 'ref="A3:D3"', 'ref="C4:C5"', 'sqref="C1:C9 D1 A5:B5"', 'C1&gt;$D1', 'sqref="D2"', '<formula1>$C$1:$C$3</formula1>', 'hyperlink ref="D1" location="A1"', 'brk id="3"',
     '<xm:f>Data!$D$1:$D$3</xm:f>', '<xm:sqref>D5</xm:sqref>']) assert.ok(xml.includes(want), `${want}\n${xml}`);
   zip = make();
   await restructure(zip, 'Data', [del('col', 1, 2)]);
   xml = await read(zip);
-  for (const gone of ['mergeCell', 'conditionalFormatting', 'dataValidation', 'hyperlink']) assert.ok(!xml.includes(gone), gone);
+  assert.match(xml, /conditionalFormatting sqref="A5"/);
+  for (const gone of ['mergeCell', 'dataValidation', 'hyperlink']) assert.ok(!xml.includes(gone), gone);
   assert.match(xml, /<col min="1" max="1" width="20"\/><\/cols>/);
 });
 

@@ -31,6 +31,8 @@ const P = {
   colLeft: '<path d="M13 4h7v16h-7zM13 12h7M3 12h7M6.5 8.5v7"/>',
   colAdd: '<path d="M4 4h7v16H4zM4 12h7M14 12h7M17.5 8.5v7"/>',
   colDelete: '<path d="M4 4h7v16H4zM4 12h7M14 12h7"/>',
+  picture: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.5"/><path d="M4 17l5-4 3 2 4-4 4 4"/>',
+  pageNumber: '<path d="M6 3h12v18H6zM10.500 10l2-1.500v7M10.500 15.500h4"/>',
   slideAdd: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 7v6M9 10h6M8 20h8"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>',

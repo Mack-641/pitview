@@ -2,6 +2,8 @@
 // own editing. Every run of text carries data-r (the XML run it came from), so afterwards
 // we can read a paragraph back as pieces: which run, what text, and what formatting changed.
 
+import { pictureIn } from './picture.js';
+
 const NONE = {};
 
 function inlineFmt(el) {
@@ -105,9 +107,11 @@ export function readPieces(p, bases, isBreak = () => false) {
         if (own !== null) lastRun = own;
       } else if (n.nodeType === 1) {
         if (n.dataset.skip !== undefined) continue;
-        if (n.dataset.atom !== undefined) {
+        if (n.dataset.put !== undefined) {     // added while editing: a picture or page number
+          push({ r: lastRun, kind: 'new', id: n.dataset.put, w: +n.dataset.w || 0, h: +n.dataset.h || 0 });
+        } else if (n.dataset.atom !== undefined) {
           lastRun = +n.dataset.r;
-          push({ r: lastRun, kind: 'atom' });
+          push(n.dataset.w ? { r: lastRun, kind: 'atom', w: +n.dataset.w, h: +n.dataset.h } : { r: lastRun, kind: 'atom' });
         } else if (n.localName === 'br') {
           const own = runOf(n, p);
           if (own !== null && isBreak(own)) push({ r: own, kind: 'atom' });
@@ -172,10 +176,12 @@ export function textState() {
 }
 
 // Pasting and dropping bring in plain text only, so no outside markup reaches the page.
-export function guardInput(host, { onTab } = {}) {
+export function guardInput(host, { onTab, onPicture } = {}) {
   host.addEventListener('paste', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    const pic = onPicture && !e.clipboardData?.types.includes('text/plain') && pictureIn(e.clipboardData);
+    if (pic) { onPicture(pic); return; }
     const lines = (e.clipboardData?.getData('text/plain') || '').replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
     lines.forEach((line, i) => {
       if (i) document.execCommand('insertParagraph');

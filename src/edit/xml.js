@@ -79,6 +79,36 @@ export async function readPart(zip, path) {
   return f ? parseXml(await f.async('string')) : null;
 }
 
+// A path like the given one that isn't taken: image1.png, image2.png and so on. Office reads
+// image1.png and image1.PNG as the same part, and calls a file that has both corrupted.
+export function freeName(zip, path) {
+  const m = /^(.*?)(\d*)(\.[^./]+)$/.exec(path);
+  const taken = new Set(Object.keys(zip.files).map((f) => f.toLowerCase()));
+  let n = 1;
+  while (taken.has(`${m[1]}${n}${m[3]}`.toLowerCase())) n++;
+  return `${m[1]}${n}${m[3]}`;
+}
+
+export function relative(from, to) {
+  const a = from.split('/').slice(0, -1);
+  const b = to.split('/');
+  while (a.length && b.length > 1 && a[0] === b[0]) { a.shift(); b.shift(); }
+  return `${'../'.repeat(a.length)}${b.join('/')}`;
+}
+
+// Puts a picture in the file and links it to a part. Returns { rId, path }.
+export async function addImage(zip, partPath, folder, pic) {
+  const path = freeName(zip, `${folder}image1.${pic.ext}`);
+  zip.file(path, pic.bytes);
+  const doc = await readPart(zip, '[Content_Types].xml');
+  const root = doc.documentElement;
+  if (!kids(root, 'Default').some((d) => d.getAttribute('Extension').toLowerCase() === pic.ext)) {
+    root.insertBefore(make(root, 'Default', { Extension: pic.ext, ContentType: pic.type }), root.firstChild);
+    zip.file('[Content_Types].xml', serializeXml(doc));
+  }
+  return { rId: await addRel(zip, partPath, 'image', relative(partPath, path)), path };
+}
+
 // Adds a relationship to a part and returns its id.
 export async function addRel(zip, partPath, type, target) {
   const path = relsPath(partPath);

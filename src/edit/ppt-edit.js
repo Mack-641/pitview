@@ -1,8 +1,10 @@
 // The PowerPoint editor: one slide at a time, with thumbnails. Text is edited in place,
 // objects can be moved, resized, added and removed, and slides added, copied, moved or
 // deleted. The slide XML is the source of truth: each change is made there and redrawn.
-import { loadPresentation, loadSlide, renderSlide, slideNotes, disposePresentation } from '../viewers/pptx-render.js';
-import { kids, kid, serializeXml, zipBytes } from './xml.js';
+import { loadPresentation, loadSlide, renderSlide, disposePresentation } from '../viewers/pptx-render.js';
+import { kids, kid, serializeXml, zipBytes, addImage } from './xml.js';
+import { P, readNotes, writeNotes, newPicture, dropUnused } from './pptx-parts.js';
+import { choosePicture, readPicture, fitPicture, pictureIn } from './picture.js';
 import {
   snapshotText, syncText, setPara, setFill, setBox, newTextBox, removeShape, nextId, duplicateSlide, addSlide, deleteSlide, moveSlide, drawing,
 } from './pptx-sync.js';
@@ -10,6 +12,7 @@ import { formatText, textState, saveSelection, restoreSelection, guardInput, Ran
 
 const THUMB_W = 140;
 const EMU = 9525;
+const NOTES_H = 122;           // room under the slide for its notes
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 
 export async function createPptEditor(file, ctx) {
@@ -23,11 +26,11 @@ export async function createPptEditor(file, ctx) {
 
   const el = document.createElement('div');
   el.className = 'view ppt-view editing';
-  el.innerHTML = '<div class="ppt-thumbs"></div><div class="ppt-main" tabindex="0"><div class="ppt-stack"><div class="slide-wrap"></div><div class="slide-notes" hidden></div></div></div>';
+  el.innerHTML = '<div class="ppt-thumbs"></div><div class="ppt-main" tabindex="0"><div class="ppt-stack"><div class="slide-wrap"></div><label class="notes-box"><span>Speaker notes</span><textarea placeholder="Click to add notes for this slide"></textarea></label></div></div>';
   const thumbs = el.querySelector('.ppt-thumbs');
   const main = el.querySelector('.ppt-main');
   const wrap = el.querySelector('.slide-wrap');
-  const notesEl = el.querySelector('.slide-notes');
+  const notesEl = el.querySelector('.notes-box textarea');
 
   let current = 0;
   let zoom = 1;
@@ -55,13 +58,11 @@ export async function createPptEditor(file, ctx) {
     frame.remove();
     picked = null;
     page.querySelectorAll('[data-tx]').forEach((host) => {
-      guardInput(host, { onTab: (back) => { if (!text) return false; paraCommand({ shift: back ? -1 : 1 }); return true; } });
+      guardInput(host, { onTab: (back) => { if (!text) return false; paraCommand({ shift: back ? -1 : 1 }); return true; }, onPicture: addPicture });
     });
     size();
     thumb(current, next);
-    const notes = await slideNotes(pres, slide()).catch(() => '');
-    notesEl.textContent = notes;
-    notesEl.hidden = !notes;
+    await showNotes();
     finder.root = page;
     if (select) { const i = nodes.indexOf(select); if (i >= 0) pick(i); }
     if (tx) {
@@ -102,6 +103,7 @@ export async function createPptEditor(file, ctx) {
   }
   function goTo(i, keep) {
     finish();
+    keepNotes();
     current = Math.max(0, Math.min(pres.slides.length - 1, i));
     Array.from(thumbs.children).forEach((t, k) => t.classList.toggle('active', k === current));
     thumbs.children[current]?.scrollIntoView({ block: 'nearest' });
@@ -113,12 +115,12 @@ export async function createPptEditor(file, ctx) {
   function size() {
     const s = scale();
     Object.assign(wrap.style, { width: `${W * s}px`, height: `${H * s}px` });
-    notesEl.style.width = `${W * s}px`;
+    notesEl.parentNode.style.width = `${Math.max(320, W * s)}px`;
     if (page) page.style.transform = `scale(${s})`;
     placeFrame();
   }
   function fit() {
-    base = Math.max(0.1, Math.min((main.clientWidth - 48) / W, (main.clientHeight - 48) / H, 2));
+    base = Math.max(0.1, Math.min((main.clientWidth - 48) / W, (main.clientHeight - 48 - NOTES_H) / H, 2));
     size();
   }
   const ro = new ResizeObserver(() => { if (main.clientWidth) fit(); });
@@ -161,6 +163,12 @@ export async function createPptEditor(file, ctx) {
     }
   }
   function step(from, to) {
+    if (document.activeElement === notesEl) {
+      const name = from === past ? 'undo' : 'redo';
+      if ((name === 'redo' || notesEl.value !== notesWas) && document.queryCommandEnabled(name)) { document.execCommand(name); ctx.changed(); return; }
+    }
+    keepNotes();
+    if (jobs) { jobs.then(() => step(from, to)); return; }
     if (text) {
       if (textChanged()) { document.execCommand(from === past ? 'undo' : 'redo'); ctx.changed(); return; }
       if (from === future && document.queryCommandEnabled('redo')) { document.execCommand('redo'); ctx.changed(); return; }
@@ -172,6 +180,76 @@ export async function createPptEditor(file, ctx) {
     to.push(op);
     ctx.changed();
   }
+
+  // ---------- Speaker notes ----------
+  let notesPath = null;        // the slide whose notes are in the box
+  let notesWas = '';
+  let jobs = null;             // changes to the file's parts, one after another
+  function queue(fn) {
+    const mine = (jobs || Promise.resolve()).then(fn).finally(() => { if (jobs === mine) jobs = null; });
+    jobs = mine;
+    return mine;
+  }
+  async function showNotes() {
+    const { path } = slide();
+    const now = await readNotes(zip, path).catch(() => '');
+    if (path !== slide().path) return;
+    if (path === notesPath && (notesEl.value !== notesWas || now === notesWas)) return; // being typed, or no change
+    notesPath = path;
+    notesEl.value = now;
+    notesWas = notesEl.value;
+  }
+  // Writes what was typed in the notes box to the file.
+  function keepNotes() {
+    const now = notesEl.value;
+    if (!notesPath || now === notesWas) return;
+    const path = notesPath;
+    const at = pres.slides.findIndex((s) => s.path === path);
+    notesWas = now;
+    queue(async () => {
+      if (!zip.file(path)) return;
+      const was = deck();
+      try {
+        await writeNotes(zip, path, now);
+        pres.pkg.xmlCache.clear();
+        pres.pkg.relCache.clear();
+        push({ deck: was, at });
+      } catch (e) { restore(was); ctx.toast(e.message, 5000); }
+    });
+  }
+  notesEl.addEventListener('focus', () => { finish(); pick(null); });
+  notesEl.addEventListener('blur', keepNotes);
+  notesEl.addEventListener('input', () => ctx.changed());
+  notesEl.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); main.focus({ preventScroll: true }); } });
+
+  // ---------- Pictures ----------
+  const added = new Set();     // paths of pictures put in the file here
+  async function addPicture(chosen) {
+    const s = slide();
+    try {
+      if (s.root.namespaceURI !== P) throw new Error('This file uses PowerPoint\'s "strict" format, which Pitview can\'t add pictures to.');
+      const f = chosen || await choosePicture();
+      if (!f) return;
+      const pic = await readPicture(f);
+      URL.revokeObjectURL(pic.url);
+      await queue(async () => {
+        if (!pres.slides.includes(s)) return;
+        const { rId, path } = await addImage(zip, s.path, 'ppt/media/', pic);
+        added.add(path);
+        pres.pkg.xmlCache.clear();
+        pres.pkg.relCache.clear();
+        s.rels = await pres.pkg.rels(s.path);
+        if (slide() !== s) await goTo(pres.slides.indexOf(s));
+        const { w, h } = fitPicture(pic, W * 0.6, H * 0.6);
+        const keep = {};
+        finish(keep, (root) => { keep.select = newPicture(root, rId, pic.name, { x: ((W - w) / 2) * EMU, y: ((H - h) / 2) * EMU, w: w * EMU, h: h * EMU }); });
+      });
+    } catch (e) { ctx.toast(e.message, 5000); }
+  }
+  main.addEventListener('paste', (e) => {
+    const pic = e.target !== notesEl && pictureIn(e.clipboardData);
+    if (pic) { e.preventDefault(); addPicture(pic); }
+  });
 
   // ---------- Slides ----------
   const deck = () => ({ files: Object.assign(Object.create(null), zip.files), slides: [...pres.slides] });
@@ -187,9 +265,13 @@ export async function createPptEditor(file, ctx) {
   let busy = false;
   async function slideOp(kind) {
     if (busy) return;
-    finish();
-    await drawing0;
     busy = true;
+    finish();
+    keepNotes();
+    await drawing0;
+    await queue(() => slideOpNow(kind)).finally(() => { busy = false; });
+  }
+  async function slideOpNow(kind) {
     const was = deck();
     const at = current;
     const path = slide().path;
@@ -199,6 +281,8 @@ export async function createPptEditor(file, ctx) {
       if (kind === 'copy' || kind === 'add') {
         if (kind === 'add' && !slide().layout) throw new Error('This slide has no layout to base a new one on.');
         const to = kind === 'copy' ? await duplicateSlide(zip, path) : await addSlide(zip, path, slide().layout);
+        const notes = kind === 'copy' && await readNotes(zip, path);
+        if (notes) await writeNotes(zip, to, notes);
         pres.pkg.xmlCache.clear();
         pres.pkg.relCache.clear();
         const s = await loadSlide(pres, to);
@@ -223,7 +307,7 @@ export async function createPptEditor(file, ctx) {
     } catch (e) {
       restore(was);
       ctx.toast(e.message, 5000);
-    } finally { busy = false; }
+    }
   }
 
   // ---------- Selecting and moving objects ----------
@@ -465,7 +549,8 @@ export async function createPptEditor(file, ctx) {
         keep.tx = kid(box, 'txBody');
         keep.paras = [0, 0, true];
       });
-    } else if (name === 'objectDelete') deletePicked();
+    } else if (name === 'picture') addPicture();
+    else if (name === 'objectDelete') deletePicked();
     else if (name === 'objectCopy') copyPicked();
     else if (name.startsWith('slide')) slideOp({ slideAdd: 'add', slideCopy: 'copy', slideDelete: 'delete', slideUp: 'up', slideDown: 'down' }[name]);
   }
@@ -512,6 +597,7 @@ export async function createPptEditor(file, ctx) {
   }
 
   main.addEventListener('keydown', (e) => {
+    if (e.target === notesEl) return;
     if (text) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const id = picked; finish(); if (id !== null && picked === null) pick(id); main.focus({ preventScroll: true }); }
       return;
@@ -573,11 +659,14 @@ export async function createPptEditor(file, ctx) {
   async function serialize() {
     const keepTyping = text ? { tx: nodes[+text.host.dataset.tx], select: picked === null ? null : nodes[picked], paras: caretPara() } : null;
     if (textChanged()) finish(keepTyping);
+    keepNotes();
+    while (jobs) await jobs;
     await drawing0;
     const { default: Zip } = await import('jszip');
     const out = new Zip();
     for (const [n, f] of Object.entries(zip.files)) if (!f.dir) out.file(n, await f.async('uint8array'), { createFolders: false });
     flush(out);
+    await dropUnused(out, added);
     return zipBytes(out);
   }
   function caretPara() {

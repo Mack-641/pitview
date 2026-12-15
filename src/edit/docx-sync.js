@@ -7,6 +7,7 @@ import {
   kids, kid, attrOf, make, setNs, insertAfter, putOrdered, drop, cleanText, parseXml, serializeXml, readPart, addRel, setContentType, resolveTarget, relsPath,
 } from './xml.js';
 import { readPieces, fmtAt } from './richtext.js';
+import { resizePicture } from './docx-parts.js';
 
 const PPR = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr', 'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap', 'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid', 'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection', 'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange'];
 const RPR = ['rStyle', 'rFonts', 'b', 'bCs', 'i', 'iCs', 'caps', 'smallCaps', 'strike', 'dstrike', 'outline', 'shadow', 'emboss', 'imprint', 'noProof', 'snapToGrid', 'vanish', 'webHidden', 'color', 'spacing', 'w', 'kern', 'position', 'sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText', 'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath', 'rPrChange'];
@@ -40,6 +41,8 @@ export function splitRuns(doc) {
 
 const isWord = (el) => /wordprocessingml/.test(el.namespaceURI || '');
 const keepSpace = (t) => t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
+
+const contentRoot = (doc) => kid(doc.documentElement, 'body') || doc.documentElement; // headers have no body
 
 // Walks the document the way docx-preview does and lists its parts in order. Given the
 // renderer's model too, it tags each item so the page shows the same numbers.
@@ -94,13 +97,40 @@ export function indexBody(doc, model = null) {
     if (c.localName === 'sdt') return bodyItems(kid(c, 'sdtContent'));
     return ['p', 'tbl', 'altChunk'].includes(c.localName) ? [c] : [];
   });
-  const items = bodyItems(kid(doc.documentElement, 'body'));
+  const items = bodyItems(contentRoot(doc));
   same(model, items.length);
   items.forEach((c, i) => {
     if (c.localName === 'p') para(c, model?.[i]);
     else if (c.localName === 'tbl') table(c, model?.[i]);
   });
+  ix.field = fieldsOf(ix.r);
   return ix;
+}
+
+// Page numbers, dates and the like: a code that Word works out, with its last result. Maps
+// each run of a result to { runs, result }, so the whole thing is kept or removed together.
+const WORKED_OUT = /^\s*(PAGE|NUMPAGES|SECTION|SECTIONPAGES|DATE|TIME|CREATEDATE|SAVEDATE|PRINTDATE|FILENAME|AUTHOR|TITLE)\b/i;
+function fieldsOf(runs) {
+  const map = new Map();
+  const open = [];
+  for (const r of runs) {
+    const c = contentOf(r);
+    const type = c?.localName === 'fldChar' ? attrOf(c, 'fldCharType') : null;
+    if (type === 'begin') open.push({ runs: [], result: [], code: '', shown: false, home: r.parentNode });
+    for (const f of open) {
+      f.runs.push(r);
+      if (r.parentNode !== f.home) f.split = true;
+    }
+    const f = open[open.length - 1];
+    if (!f) continue;
+    if (type === 'separate') f.shown = true;
+    else if (type === 'end') {
+      open.pop();
+      if (!open.length && !f.split && WORKED_OUT.test(f.code)) for (const x of f.result) map.set(x, f);
+    } else if (c?.localName === 'instrText') f.code += c.textContent;
+    else if (f.shown) f.result.push(r);
+  }
+  return map;
 }
 
 const contentOf = (r) => kids(r).find((c) => c.localName !== 'rPr') || null;
@@ -185,8 +215,9 @@ export function readBases(root) {
 }
 
 // root: the page; doc: a fresh copy of the XML; snap: { bases, sigs, runs, paras } taken
-// when editing began; lists: numbering ids for new bullet and number lists.
-export function syncDocument(root, doc, snap, lists = {}) {
+// when editing began; lists: numbering ids for new bullet and number lists; build: makes the
+// runs for something added while editing.
+export function syncDocument(root, doc, snap, lists = {}, build = () => []) {
   const ix = indexBody(doc);
   const breaks = (r) => isLineBreak(ix.r[r]);
   const hosts = Array.from(root.querySelectorAll('[data-host]'));
@@ -267,7 +298,7 @@ export function syncDocument(root, doc, snap, lists = {}) {
             drop(copy, 'sectPr');
             x.append(copy);
           }
-          const body = kid(doc.documentElement, 'body');
+          const body = contentRoot(doc);
           if (cursor) insertAfter(cursor.parentNode, x, cursor);
           else if (xmlTc) insertAfter(xmlTc, x, kid(xmlTc, 'tcPr'));
           else body.insertBefore(x, body.firstChild);
@@ -300,7 +331,7 @@ export function syncDocument(root, doc, snap, lists = {}) {
   list.forEach((b, i) => {
     if (!b.fresh || !b.pieces) return;
     const from = list.slice(0, i).reverse().find((a) => a.id === b.id && inDoc(a.x));
-    const first = b.pieces.find((p) => p.r !== null);
+    const first = b.pieces.find((p) => p.r !== null && p.kind !== 'new');
     if (!from || !first) return;
     const node = ix.r[first.r];
     if (!node || paraOf(node) !== from.x) return;
@@ -319,7 +350,7 @@ export function syncDocument(root, doc, snap, lists = {}) {
 
   // 4. Paragraphs gone from the page: joined to another one, or deleted.
   const runHome = new Map();
-  for (const b of list) for (const p of b.pieces || []) if (p.r !== null && !runHome.has(p.r)) runHome.set(p.r, b);
+  for (const b of list) for (const p of b.pieces || []) if (p.r !== null && p.kind !== 'new' && !runHome.has(p.r)) runHome.set(p.r, b);
   for (const id of snap.paras) {
     const x = ix.p[id];
     if (used.has(id) || !inDoc(x)) continue;
@@ -366,10 +397,15 @@ export function syncDocument(root, doc, snap, lists = {}) {
     for (const piece of b.pieces) {
       const src = piece.r === null ? null : ix.r[piece.r];
       let node;
+      if (piece.kind === 'new') {
+        for (const made of build(piece, b.x, src && kid(src, 'rPr'))) { place(made, src); placed.add(made); cur = made; }
+        continue;
+      }
       if (piece.kind === 'atom') {
         if (!src || placed.has(src)) continue;
         node = src;
         if (paraOf(src) !== b.x) place(node, src);
+        if (piece.w) resizePicture(src, piece.w, piece.h);
       } else {
         const reuse = src && !placed.has(src) && isTextRun(src) && piece.kind === 'text';
         if (reuse) {
@@ -399,7 +435,10 @@ export function syncDocument(root, doc, snap, lists = {}) {
   for (const id of snap.runs) {
     const r = ix.r[id];
     if (placed.has(r) || !inDoc(r)) continue;
+    const field = ix.field.get(r);
+    if (field && !field.result.some((x) => placed.has(x))) for (const x of field.runs) x.remove();
     const wrap = r.parentNode;
+    if (!wrap) continue;
     r.remove();
     if (wrap.localName === 'hyperlink' && !kid(wrap, 'r')) wrap.remove();
   }
