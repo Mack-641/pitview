@@ -195,7 +195,11 @@ function renderTabs() {
     b.addEventListener('keydown', (e) => { if (e.key === 'Enter') activate(t.id); });
     host.append(b);
   }
+  host.querySelector('.tab.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
+
+// The tab row has no scrollbar, so let the mouse wheel move along it.
+$('#tabs').addEventListener('wheel', (e) => { e.currentTarget.scrollLeft += e.deltaY; }, { passive: true });
 
 function activate(id) {
   state.active = id;

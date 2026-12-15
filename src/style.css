@@ -42,6 +42,7 @@ body {
   color: var(--text);
   display: grid;
   grid-template-rows: auto auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr); /* a long row of tabs scrolls instead of widening the window */
   overflow: hidden;
 }
 button { font: inherit; color: inherit; }
@@ -76,7 +77,7 @@ button { font: inherit; color: inherit; }
 #tabs { display: flex; gap: 2px; overflow-x: auto; align-self: flex-end; min-width: 0; scrollbar-width: none; }
 .tab {
   display: flex; align-items: center; gap: 6px;
-  max-width: 220px; padding: 7px 8px 7px 10px;
+  flex: none; max-width: 220px; padding: 7px 8px 7px 10px;
   border: 1px solid transparent; border-bottom: none;
   border-radius: 8px 8px 0 0;
   background: transparent; cursor: pointer; color: var(--text-2);
