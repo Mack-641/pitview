@@ -207,3 +207,9 @@ export function formatValue(v, fmt) {
 export function excelSerialToDate(serial) {
   return new Date(Math.round((serial - 25569) * 86400000));
 }
+
+// True for a number format that shows a date or a time.
+export function isDateFmt(fmt) {
+  const f = String(fmt || '').replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '');
+  return /[ymdhs]/i.test(f) && !/[0#?]/.test(f.replace(/s\.0+/i, '')) && !/general/i.test(f);
+}
