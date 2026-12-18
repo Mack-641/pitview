@@ -1,10 +1,11 @@
 // Editing for the spreadsheet grid. viewers/excel.js draws the cells; this keeps the edits,
 // works out formula results, handles typing, paste, formatting and undo, and writes the
 // file. `grid` is the small set of hooks excel.js hands over.
-import { formatValue } from '../lib/numfmt.js';
+import { formatValue, isDateFmt } from '../lib/numfmt.js';
 import { parseCsv, decodeText } from '../lib/csv.js';
 import { parseRef } from '../lib/chart.js';
 import { mergeAt } from '../lib/gridwin.js';
+import { UNCALC } from '../lib/recalc.js';
 import {
   parseFormula, formulaForFile, evaluate, refsOf, readsUnknown, CellError, FormulaSyntax, Unsupported,
 } from '../lib/formula.js';
@@ -65,11 +66,6 @@ export function readTyped(text, { asText = false } = {}) {
     return { value: (+h[1] * 3600 + +h[2] * 60 + +(h[3] || 0)) / 86400, numFmt: h[3] ? 'h:mm:ss' : 'h:mm' };
   }
   return { value: text };
-}
-
-export function isDateFmt(fmt) {
-  const f = String(fmt || '').replace(/"[^"]*"|\\.|\[[^\]]*\]/g, '');
-  return /[ymdhs]/i.test(f) && !/[0#?]/.test(f.replace(/s\.0+/i, '')) && !/general/i.test(f);
 }
 
 // The text to show when a cell is opened for editing.
@@ -152,7 +148,8 @@ export async function createExcelEditor(grid, ctx) {
     const id = idOf(s, r, c);
     if (results.has(id)) return results.get(id);
     if (e?.formula !== undefined) return null;
-    return sourceValue(sourceCell(s, r, c));
+    // A formula the file saved without a result uses the one worked out on opening.
+    return sourceValue(sourceCell(s, r, c)) ?? all[s].calc?.get(keyOf(r, c)) ?? null;
   }
   function formulaAt(s, r, c) {
     const e = edits[s].get(keyOf(r, c));
@@ -198,7 +195,7 @@ export async function createExcelEditor(grid, ctx) {
     const empty = v === null && !formula;
     const kind = formula && v === null ? 'f' : typeof v === 'number' ? 'n' : typeof v === 'boolean' ? 'b' : 's';
     let text = '';
-    if (kind === 'f') text = `=${formula}`;
+    if (kind === 'f') text = UNCALC;
     else if (v instanceof CellError) text = v.code;
     else if (v !== null) {
       const shown = typeof v === 'number' && isDateFmt(st.numFmt) ? v + base1904 : v;
@@ -867,4 +864,4 @@ export function csvShape(buffer, text, delimiter) {
   return { delimiter, bom, encoding, newline: /\r\n/.test(text) ? '\r\n' : /\n/.test(text) ? '\n' : /\r/.test(text) ? '\r' : '\r\n', endsWithNewline: /[\r\n]$/.test(text) };
 }
 
-export { FormulaSyntax };
+export { FormulaSyntax, isDateFmt };

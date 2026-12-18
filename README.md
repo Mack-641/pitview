@@ -151,7 +151,7 @@ The licence is MIT, a default chosen for you; change `LICENSE`, `package.json` a
 - Old formats: Word 97 files show text, tables and lists but not pictures (a labelled box), text boxes, headers or footers; Excel 97 files show values and formatting but not charts, pictures or formula text; PowerPoint 97 files show EMF/WMF pictures and old embedded charts as a labelled box, and shapes drawn with formulas (common in files saved by LibreOffice) as rectangles. Files from Office 95 or older don't open.
 - Files over 100 MB don't open. Sheets show up to column ZZ (702 columns), 1 million CSV rows and 10,000 merged ranges per sheet.
 - PowerPoint SmartArt, video and EMF/WMF pictures show as a labelled placeholder. Animations and transitions don't play.
-- Excel shapes and text boxes aren't drawn (a note says so). Formulas aren't recalculated: cells show the result saved in the file, or the formula in grey italics if the file has no saved result.
+- Excel shapes and text boxes aren't drawn (a note says so). Formula cells show the result saved in the file. If the file has none, Pitview works it out on opening (across sheets) with its own calculator, which covers everyday functions; a formula it can't work out shows a grey `#?` marker, and its tooltip says why. The formula itself is in the formula bar and the cell's tooltip. For .xls files only saved results are read.
 - Word layout is close to Word but not identical, especially for complex text boxes and floating images.
 
 ## Tested so far

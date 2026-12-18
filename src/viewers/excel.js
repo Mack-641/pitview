@@ -3,7 +3,8 @@
 //
 // Only the rows near the viewport are in the page at any time (windowed rendering), so a
 // sheet with a million rows scrolls as smoothly as one with ten.
-import { formatValue } from '../lib/numfmt.js';
+import { formatValue, isDateFmt } from '../lib/numfmt.js';
+import { calcMissing, keyOf, UNCALC } from '../lib/recalc.js';
 import { parseCsv, decodeText } from '../lib/csv.js';
 import { sanitizeWorkbook, stripDrawings, unprefix } from '../lib/xlsxsafe.js';
 import { parseChart, parseRef, chartSvg } from '../lib/chart.js';
@@ -117,7 +118,8 @@ function cellStyle(style, color, kind) {
   return { css: css.join(';'), wrap };
 }
 
-function cellParts(cell) {
+// `worked` is the result worked out on opening for a formula saved without one.
+function cellParts(cell, worked, base1904 = 0) {
   let v = cell.value;
   let formula = null;
   let link = null;
@@ -135,9 +137,16 @@ function cellParts(cell) {
     }
   }
   if (v && typeof v === 'object' && !(v instanceof Date)) v = 'error' in v ? v.error : '';
-  // Files saved by some tools keep the formula but no calculated value. Show the formula
-  // (muted) rather than an empty cell, since this viewer doesn't recalculate.
-  if (formula && v === undefined) return { text: `=${formula}`, formula, link, kind: 'f' };
+  // Files saved by some tools keep the formula but no calculated value, so it is worked
+  // out on opening (lib/recalc.js). The saved number of a date is already shifted for
+  // workbooks that count from 1904; a worked-out one is not.
+  if (formula && v === undefined && worked !== undefined) {
+    v = typeof worked === 'object' ? worked.code : worked;
+    if (base1904 && typeof v === 'number' && isDateFmt(cell.numFmt)) v += base1904;
+  }
+  // A formula Pitview can't work out shows a marker (muted) rather than an empty cell; the
+  // formula itself is in the formula bar and the tooltip.
+  if (formula && v === undefined) return { text: UNCALC, formula, link, kind: 'f' };
   const kind = typeof v === 'number' || v instanceof Date ? 'n' : typeof v === 'boolean' ? 'b' : 's';
   let text;
   try { text = formatValue(v, cell.numFmt); } catch { text = String(v ?? ''); }
@@ -147,7 +156,8 @@ function cellParts(cell) {
 }
 
 // Builds a plain model for one worksheet: rows of { text, formula, css, wrap, link }.
-function modelFromWorksheet(ws, color) {
+// `calc` holds the results worked out for formulas saved without one (see lib/recalc.js).
+export function modelFromWorksheet(ws, color, calc = null, base1904 = 0) {
   const rows = Math.max(ws.rowCount || 0, 0);
   const allCols = Math.max(ws.columnCount || 0, 0);
   const cols = Math.min(allCols, MAX_COLS);
@@ -159,7 +169,7 @@ function modelFromWorksheet(ws, color) {
       const hasValue = cell.value !== null && cell.value !== undefined;
       const hasStyle = cell.style && (cell.style.fill || cell.style.border);
       if (!hasValue && !hasStyle) return;
-      const parts = hasValue ? cellParts(cell) : { text: '', kind: 's' };
+      const parts = hasValue ? cellParts(cell, calc?.get(keyOf(r - 1, c - 1)), base1904) : { text: '', kind: 's' };
       const st = cellStyle(cell.style, color, parts.kind);
       out[c - 1] = { ...parts, css: st.css, wrap: st.wrap };
     });
@@ -239,7 +249,7 @@ function cellHtml(cell, r, c, attrs, cls, style0) {
   if (cell?.wrap) classes.push('wrap');
   if (cell?.kind === 'f') classes.push('uncalc');
   return `<td data-r="${r}" data-c="${c}"${attrs}${classes.length ? ` class="${classes.join(' ')}"` : ''}`
-    + `${cell?.kind === 'f' ? ' title="The file has no saved result for this formula"' : ''}`
+    + `${cell?.formula ? ` title="=${esc(cell.formula)}${cell.kind === 'f' ? '&#10;The file has no saved result for this formula, and Pitview can\'t work it out.' : ''}"` : ''}`
     + `${style ? ` style="${esc(style)}"` : ''}${cell?.link ? ` data-href="${esc(cell.link)}"` : ''}>${cell ? esc(cell.text) : ''}</td>`;
 }
 
@@ -259,6 +269,7 @@ async function openGrid(file, ctx) {
   let csv = null;
   let parts = new Map();
   let edit = null;               // set when the file is open for editing
+  let base1904 = 0;              // 1462 when the workbook counts dates from 1904
   const isCsv = /\.csv$/i.test(file.name);
   const isXls = !isCsv && isCfb(new Uint8Array(file.data, 0, Math.min(512, file.data.byteLength)));
   if (isXls) {
@@ -315,6 +326,13 @@ async function openGrid(file, ctx) {
     sheets = wb.worksheets
       .filter((ws) => ws.state !== 'hidden' && ws.state !== 'veryHidden')
       .map((ws) => ({ ws, name: ws.name, model: null, color, part: parts.get(ws.name) }));
+    // Formulas saved without a result are worked out now, with every sheet to hand so
+    // they can read each other. A workbook that can't be worked out still opens.
+    base1904 = wb.properties?.date1904 ? 1462 : 0;
+    const every = [...sheets, ...hiddenSheets.values()];
+    try {
+      calcMissing(every, { base1904 }).forEach((found, i) => { if (found.size) every[i].calc = found; });
+    } catch (e) { console.error(e); }
   }
   if (!sheets.length) throw new Error('This workbook has no visible sheets.');
 
@@ -352,7 +370,7 @@ async function openGrid(file, ctx) {
 
   function model(i = active) {
     const s = sheets[i];
-    if (!s.model) { s.model = modelFromWorksheet(s.ws, s.color); edit?.onModel(i); }
+    if (!s.model) { s.model = modelFromWorksheet(s.ws, s.color, s.calc, base1904); edit?.onModel(i); }
     return s.model;
   }
   const getCell = (m, r, c) => m.cellOf(m.data[r], c);
@@ -453,7 +471,7 @@ async function openGrid(file, ctx) {
     else {
       const h = hiddenSheets.get(name);
       if (!h) return null;
-      if (!h.model) h.model = modelFromWorksheet(h.ws, h.color);
+      if (!h.model) h.model = modelFromWorksheet(h.ws, h.color, h.calc, base1904);
       m = h.model;
     }
     const out = [];
