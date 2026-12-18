@@ -5,6 +5,7 @@ import { formatValue, isDateFmt } from '../lib/numfmt.js';
 import { parseCsv, decodeText } from '../lib/csv.js';
 import { parseRef } from '../lib/chart.js';
 import { mergeAt } from '../lib/gridwin.js';
+import { UNCALC } from '../lib/recalc.js';
 import {
   parseFormula, formulaForFile, evaluate, refsOf, readsUnknown, CellError, FormulaSyntax, Unsupported,
 } from '../lib/formula.js';
@@ -194,7 +195,7 @@ export async function createExcelEditor(grid, ctx) {
     const empty = v === null && !formula;
     const kind = formula && v === null ? 'f' : typeof v === 'number' ? 'n' : typeof v === 'boolean' ? 'b' : 's';
     let text = '';
-    if (kind === 'f') text = `=${formula}`;
+    if (kind === 'f') text = UNCALC;
     else if (v instanceof CellError) text = v.code;
     else if (v !== null) {
       const shown = typeof v === 'number' && isDateFmt(st.numFmt) ? v + base1904 : v;

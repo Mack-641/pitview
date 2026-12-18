@@ -4,7 +4,7 @@
 // Only the rows near the viewport are in the page at any time (windowed rendering), so a
 // sheet with a million rows scrolls as smoothly as one with ten.
 import { formatValue, isDateFmt } from '../lib/numfmt.js';
-import { calcMissing, keyOf } from '../lib/recalc.js';
+import { calcMissing, keyOf, UNCALC } from '../lib/recalc.js';
 import { parseCsv, decodeText } from '../lib/csv.js';
 import { sanitizeWorkbook, stripDrawings, unprefix } from '../lib/xlsxsafe.js';
 import { parseChart, parseRef, chartSvg } from '../lib/chart.js';
@@ -144,8 +144,9 @@ function cellParts(cell, worked, base1904 = 0) {
     v = typeof worked === 'object' ? worked.code : worked;
     if (base1904 && typeof v === 'number' && isDateFmt(cell.numFmt)) v += base1904;
   }
-  // A formula Pitview can't work out shows as its text (muted) rather than an empty cell.
-  if (formula && v === undefined) return { text: `=${formula}`, formula, link, kind: 'f' };
+  // A formula Pitview can't work out shows a marker (muted) rather than an empty cell; the
+  // formula itself is in the formula bar and the tooltip.
+  if (formula && v === undefined) return { text: UNCALC, formula, link, kind: 'f' };
   const kind = typeof v === 'number' || v instanceof Date ? 'n' : typeof v === 'boolean' ? 'b' : 's';
   let text;
   try { text = formatValue(v, cell.numFmt); } catch { text = String(v ?? ''); }
@@ -248,7 +249,7 @@ function cellHtml(cell, r, c, attrs, cls, style0) {
   if (cell?.wrap) classes.push('wrap');
   if (cell?.kind === 'f') classes.push('uncalc');
   return `<td data-r="${r}" data-c="${c}"${attrs}${classes.length ? ` class="${classes.join(' ')}"` : ''}`
-    + `${cell?.kind === 'f' ? ' title="The file has no saved result for this formula, and Pitview can\'t work it out"' : cell?.formula ? ` title="=${esc(cell.formula)}"` : ''}`
+    + `${cell?.formula ? ` title="=${esc(cell.formula)}${cell.kind === 'f' ? '&#10;The file has no saved result for this formula, and Pitview can\'t work it out.' : ''}"` : ''}`
     + `${style ? ` style="${esc(style)}"` : ''}${cell?.link ? ` data-href="${esc(cell.link)}"` : ''}>${cell ? esc(cell.text) : ''}</td>`;
 }
 

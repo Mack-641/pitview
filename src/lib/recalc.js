@@ -7,6 +7,10 @@
 // file are trusted and never worked out again.
 import { parseFormula, evaluate, refsOf, CellError, Unsupported } from './formula.js';
 
+// Shown in a cell whose formula has no saved result and can't be worked out here. It is
+// not one of Excel's own error values, so it can't be mistaken for a result.
+export const UNCALC = '#?';
+
 export const WIDE = 16384;
 export const keyOf = (r, c) => r * WIDE + c;
 

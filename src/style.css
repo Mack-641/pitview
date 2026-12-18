@@ -314,8 +314,8 @@ table.grid td.find-cell.active { background-color: var(--hit-active) !important;
 .print-sheet .print-object { margin-top: 12px; break-inside: avoid; }
 .print-sheet .print-object > svg, .print-sheet .print-object > img { width: 100%; height: 100%; }
 
-/* Formula with no saved result (file was never recalculated) */
-.grid td.uncalc { color: var(--muted, #8a7a6c); font-style: italic; }
+/* Marker for a formula with no saved result that Pitview can't work out */
+.grid td.uncalc { color: var(--muted, #8a7a6c); text-align: center; }
 
 /* Word 97-2003 documents, drawn from lib/doc.js */
 .word-view .doc-legacy > section.doc-page { background: #fff; color: #000; width: 816px; min-height: 1056px; box-sizing: border-box; padding: 96px; font-family: "Times New Roman", Georgia, serif; font-size: 12pt; line-height: 1.15; }

@@ -9,7 +9,7 @@ import ExcelJS from 'exceljs';
 const { window } = new JSDOM('');
 for (const k of ['DOMParser', 'XMLSerializer', 'document', 'Node']) globalThis[k] = window[k];
 const { modelFromWorksheet } = await import('../src/viewers/excel.js');
-const { calcMissing, keyOf } = await import('../src/lib/recalc.js');
+const { calcMissing, keyOf, UNCALC } = await import('../src/lib/recalc.js');
 const { CellError } = await import('../src/lib/formula.js');
 
 // Writes a workbook to .xlsx bytes and reads it back, as opening a real file does.
@@ -91,14 +91,16 @@ test('a formula with no saved result is worked out: SUM, other sheets, and chain
   for (const ref of ['A2', 'A3', 'A4', 'A5']) assert.notEqual(cell('Summary', ref).kind, 'f');
 });
 
-test('errors show as errors; formulas that can\'t be worked out fall back to their text', async () => {
+test('errors show as errors; formulas that can\'t be worked out show a marker, not their text', async () => {
   const { sheets, cell } = open((await roundTrip(sample)).wb);
   assert.ok(sheets[0].calc.get(keyOf(0, 1)) instanceof CellError);
   assert.equal(cell('Data', 'B1').text, '#DIV/0!');
-  assert.deepEqual([cell('Data', 'B2').text, cell('Data', 'B2').kind], ['=SOMEADDIN(A1)', 'f']);
+  assert.equal(UNCALC, '#?');
+  // The formula stays on the cell for the formula bar and the tooltip.
+  assert.deepEqual({ ...cell('Data', 'B2'), css: undefined, wrap: undefined }, { text: UNCALC, formula: 'SOMEADDIN(A1)', link: null, kind: 'f', css: undefined, wrap: undefined });
   // Two formulas that read each other.
-  assert.equal(cell('Data', 'B3').kind, 'f');
-  assert.equal(cell('Data', 'B4').kind, 'f');
+  assert.deepEqual([cell('Data', 'B3').text, cell('Data', 'B3').formula, cell('Data', 'B3').kind], [UNCALC, 'B4+1', 'f']);
+  assert.deepEqual([cell('Data', 'B4').text, cell('Data', 'B4').kind], [UNCALC, 'f']);
 });
 
 test('a long chain of unsaved formulas is worked out without running out of stack', async () => {
